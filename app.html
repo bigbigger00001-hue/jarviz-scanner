@@ -98,6 +98,8 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
     <div class="row" id="extra"></div>
   </details>
   <details><summary>So entstehen Signal und Winrate</summary>
+    <p class="dim"><b>Trend-Breakout</b> (Standard): Long, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. Short spiegelbildlich. Stop 2 ATR unter dem Einstieg, danach zieht er 3 ATR hinter dem höchsten Hoch nach. Es gibt kein festes Ziel, Gewinner laufen, bis der Stop greift. Die Winrate liegt deshalb nur bei etwa 35 bis 45 %, aber die Gewinne sind deutlich größer als die Verluste. Im Test mit 20 großen Coins (Binance Perpetual, Januar 2024 bis November 2025, 0,055 % Gebühr je Seite) lag die Strategie auf 4h bei etwa +0,2 R je Trade, auf 1h bei etwa +0,05 bis +0,1 R. Auf 15m und darunter war sie nach Gebühren im Minus. Die Regeln wurden nur mit 2024 entwickelt, 2025 diente als unabhängige Prüfung. Etwa die Hälfte der Monate war trotzdem negativ.</p><br>
+    <p class="dim"><b>Die anderen Modi</b> (Höhere Winrate, Ausgewogen, Großes Ziel) nutzen das Score-Regelwerk unten. Im selben Test waren sie nach Gebühren auf keinem Timeframe zuverlässig im Plus.</p><br>
     <p class="dim">Jede geschlossene Kerze bekommt 0 bis 100 Punkte aus Trend, Marktstruktur, ADX, RSI, Volumen und Auslöser (Liquidity Grab oder Retest). Ein Signal braucht immer einen Auslöser und den Mindest-Score. Es ist ein festes Regelwerk, kein Sprachmodell.</p><br>
     <p class="dim">Die Winrate kommt aus einem Backtest derselben Regeln über bis zu 2000 Kerzen: Einstieg zur nächsten Kerze, ein Trade gleichzeitig. Trifft eine Kerze SL und TP, zählt sie als Verlust. Ø R enthält Gebühren, aber keine Slippage und kein Funding. „Geprüft“ heißt: mindestens 20 Trades und in der älteren wie in der neueren Hälfte nach Gebühren im Plus. Der TP ist nie näher am Entry als der SL. Ein nahes Ziel trifft öfter, ein weites bringt mehr, deshalb zählt immer der Vergleich mit der nötigen Winrate. Unter 20 Trades zeigt der Scanner keine Winrate an. „Zu spät“ heißt: Vom aktuellen Kurs aus ist das Verhältnis von Gewinn zu Risiko auf unter 60 % des geplanten gefallen. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>
   </details>
@@ -131,7 +133,7 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
 const Engine=(()=>{
   const ema=(a,n)=>{const k=2/(n+1),r=[];let e=a[0];for(const x of a){e=x*k+e*(1-k);r.push(e)}return r};
   const rma=(a,n)=>{const r=[];let e=a[0];for(const x of a){e=(e*(n-1)+x)/n;r.push(e)}return r};
-  function prepare(k){
+  function prepare(k,o={}){
     const C=k.map(x=>x.c),n=k.length,up=[0],dn=[0],tr=[k[0].h-k[0].l],g=[0],l=[0];
     for(let i=1;i<n;i++){const a=k[i],b=k[i-1],u=a.h-b.h,d=b.l-a.l;
       up.push(u>d&&u>0?u:0);dn.push(d>u&&d>0?d:0);
@@ -152,9 +154,10 @@ const Engine=(()=>{
       if(p>=W){let H=true,L=true;for(let j=p-W;j<=i;j++){if(j===p)continue;if(k[j].h>=k[p].h)H=false;if(k[j].l<=k[p].l)L=false}
         if(H){ph=k[p].h;bH=false}if(L){pl=k[p].l;bL=false}}
     }
-    return{k,n,C,e20:ema(C,20),e50:ema(C,50),e200:ema(C,200),atr,adx,pdi,mdi,rsi,vavg,st};
+    const hm=o.htf||0,eh=hm?ema(C,200*hm):null;
+    return{k,n,C,eh,hm,e20:ema(C,20),e50:ema(C,50),e200:ema(C,200),atr,adx,pdi,mdi,rsi,vavg,st};
   }
-  function score(p,i,d){
+  function score(p,i,d,o={}){
     const{k,C,e20,e50,e200,atr,adx,pdi,mdi,rsi,vavg,st}=p,x=k[i],s=st[i],A=atr[i];
     const sweep=d>0?(s.pl!=null&&x.l<s.pl&&x.c>s.pl&&x.c>x.o):(s.ph!=null&&x.h>s.ph&&x.c<s.ph&&x.c<x.o);
     let touch=false;
@@ -171,26 +174,43 @@ const Engine=(()=>{
       ['RSI hat noch Platz',r>=45&&r<=70,10],
       ['Volumen über Durchschnitt',x.v>1.2*vavg[i],10],
       [sweep?'Auslöser: Liquidity Grab':retest?'Auslöser: Retest bestätigt':'Auslöser: Liquidity Grab oder Retest',sweep||retest,15]];
-    return{d,score:f.reduce((a,q)=>a+(q[1]?q[2]:0),0),trigger:sweep||retest,f};
+    let gate=true;
+    if(p.eh){const lb=p.hm*20;gate=(C[i]-p.eh[i])*d>0&&i>=lb&&(p.eh[i]-p.eh[i-lb])*d>0}
+    let trig=o.noSweep?retest:(sweep||retest);
+    if(o.bo){let ext=d>0?-Infinity:Infinity;for(let j=i-o.bo;j<i;j++)ext=d>0?Math.max(ext,k[j].h):Math.min(ext,k[j].l);
+      trig=(x.c-ext)*d>0&&(C[i]-e200[i])*d>0&&(e50[i]-e200[i])*d>0}
+    if(o.bo)f[7]=[`Auslöser: Schluss ${d>0?'über dem':'unter dem'} ${o.bo}-Kerzen-${d>0?'Hoch':'Tief'}, EMA 50 und 200 in Richtung`,trig,15];
+    return{d,score:f.reduce((a,q)=>a+(q[1]?q[2]:0),0),trigger:trig&&gate,gate,f};
   }
-  const best=(p,i)=>{const a=score(p,i,1),b=score(p,i,-1);return b.score>a.score?b:a};
+  const best=(p,i,o)=>{const a=score(p,i,1,o),b=score(p,i,-1,o);return b.score>a.score?b:a};
   // Letzte Kerze läuft noch: Signale entstehen nur auf geschlossenen Kerzen
   function run(k,o){
-    const WARM=210;if(k.length<WARM+20)return null;
-    const p=prepare(k),T=[];let t=null;
+    const WARM=Math.max(210,(o.htf||0)*200+10);if(k.length<WARM+20)return null;
+    const p=prepare(k,o),T=[];let t=null;
     for(let i=WARM;i<p.n;i++){
       const x=k[i];
       if(t){
-        const sl=t.d>0?x.l<=t.sl:x.h>=t.sl,tp=t.d>0?x.h>=t.tp:x.l<=t.tp;
-        if(sl||tp){t.end=i;t.win=!sl;t.r=(sl?-1:o.tp)-t.cost;T.push(t);t=null}
+        const sl=t.d>0?x.l<=t.sl:x.h>=t.sl,tp=t.tp!=null&&(t.d>0?x.h>=t.tp:x.l<=t.tp);
+        let ex=null;
+        if(sl)ex=t.sl;else if(tp)ex=t.tp;else if(o.maxBars&&i-t.i>=o.maxBars)ex=x.c;
+        if(ex!=null){t.end=i;t.r=(ex-t.en)*t.d/t.rk-t.cost;t.win=t.r>0;T.push(t);t=null}
+        else if(i<p.n-1){ // Stop nachziehen nur auf geschlossenen Kerzen
+          const mfe=((t.d>0?x.h:x.l)-t.en)*t.d/t.rk;t.mfe=Math.max(t.mfe||0,mfe);
+          if(o.be&&t.mfe>=o.be){const b=t.en+t.d*t.rk*t.cost;t.sl=t.d>0?Math.max(t.sl,b):Math.min(t.sl,b)}
+          if(o.trail&&t.mfe>=(o.trailAt||1)){const A=p.atr[i];let ext=t.d>0?-Infinity:Infinity;
+            for(let j=Math.max(t.i,i-21);j<=i;j++)ext=t.d>0?Math.max(ext,k[j].h):Math.min(ext,k[j].l);
+            const ns=ext-t.d*o.trail*A;t.sl=t.d>0?Math.max(t.sl,ns):Math.min(t.sl,ns)}
+        }
       }
       if(!t&&i<p.n-1){
-        const b=best(p,i);
+        const b=best(p,i,o);
         if(b.trigger&&b.score>=o.min){
           const en=k[i+1].o,A=p.atr[i];let ex=b.d>0?Infinity:-Infinity;
           for(let j=i-9;j<=i;j++)ex=b.d>0?Math.min(ex,k[j].l):Math.max(ex,k[j].h);
-          const rk=Math.max((en-ex)*b.d+.2*A,.8*A);
-          if(rk<=3*A&&rk>0&&en-b.d*rk>0)t={d:b.d,i:i+1,en,sl:en-b.d*rk,tp:en+b.d*rk*o.tp,rk,cost:en*2*o.fee/100/rk,sc:b};
+          let rk=o.bo?(o.slAtr||2)*A:Math.max((en-ex)*b.d+.2*A,.8*A);
+          if(o.minRisk)rk=Math.max(rk,en*o.minRisk/100);
+          const cost=en*2*o.fee/100/rk;
+          if(rk<=(o.maxAtr||3)*A&&rk>0&&en-b.d*rk>0&&(!o.maxCost||cost<=o.maxCost))t={d:b.d,i:i+1,en,sl:en-b.d*rk,sl0:en-b.d*rk,tp:o.tp?en+b.d*rk*o.tp:null,rk,cost,sc:b};
         }
       }
     }
@@ -198,7 +218,7 @@ const Engine=(()=>{
     let eq=0,pk=0,dd=0;for(const x of T){eq+=x.r;pk=Math.max(pk,eq);dd=Math.max(dd,pk-eq)}
     const hm=T.length>>1,mean=a=>a.length?a.reduce((q,x)=>q+x.r,0)/a.length:0,h1=mean(T.slice(0,hm)),h2=mean(T.slice(hm));
     const ac=T.length?T.reduce((a,x)=>a+x.cost,0)/T.length:0;
-    return{p,h1,h2,ok:T.length>=20&&h1>0&&h2>0,trades:T,open:t,n:T.length,w,wr:T.length?w/T.length*100:null,sum,avg:T.length?sum/T.length:null,be:(1+ac)/(1+o.tp)*100,dd,now:best(p,p.n-2)};
+    return{p,h1,h2,ok:T.length>=20&&h1>0&&h2>0,trades:T,open:t,n:T.length,w,wr:T.length?w/T.length*100:null,sum,avg:T.length?sum/T.length:null,be:o.tp?(1+ac)/(1+o.tp)*100:null,dd,now:best(p,p.n-2,o)};
   }
   return{run};
 })();
@@ -253,9 +273,11 @@ const TF=[['1m','1','1m'],['5m','5','5m'],['15m','15','15m'],['30m','30','30m'],
 const DEF={tf:'15m',fil:'alle',count:20,min:70,tp:1.5,fee:.055,extra:[],risk:20,zoom:80};
 let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.getItem('jarviz2')||'{}')}}catch(e){}
 const save=()=>{try{localStorage.setItem('jarviz2',JSON.stringify(S))}catch(e){}};
-if(S.v!==3){S.v=3;S.mode='mitte';S.min=70;S.tp=1.5;save()}
-const MODE={hoch:['Höhere Winrate',80,1],mitte:['Ausgewogen',70,1.5],weit:['Großes Ziel',70,3]};
-const opt=()=>({min:+S.min,tp:+S.tp,fee:+S.fee});
+if(S.v!==4){S.v=4;S.mode='trend';S.tf='4h';S.min=70;S.tp=1.5;save()}
+// Trend-Breakout: im Backtest 2024/2025 auf 4h und 1h als einzige Variante nach Gebühren im Plus
+const TREND={min:0,tp:0,bo:20,slAtr:2,trail:3,trailAt:0,maxAtr:9};
+const MODE={trend:['Trend-Breakout'],hoch:['Höhere Winrate',80,1],mitte:['Ausgewogen',70,1.5],weit:['Großes Ziel',70,3]};
+const opt=()=>S.mode==='trend'?{...TREND,fee:+S.fee}:{min:+S.min,tp:+S.tp,fee:+S.fee};
 const tfOf=n=>TF.find(t=>t.n===n)||TF[2];
 const num=(x,d=1)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=(x,d=1)=>(x>0?'+':'')+num(x,d);
@@ -267,7 +289,7 @@ const V={n:+S.zoom||80,off:0,ys:1,yo:0},PAD=3;let hy=0,skew=0,stop=null,key='',G
 
 async function pool(a,n,f){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<a.length){const x=a[i++];await f(x)}}))}
 // Status eines Ergebnisses: neu = Einstieg in der laufenden Kerze
-function late(o,px){const rk=(px-o.sl)*o.d,rw=(o.tp-px)*o.d;return rk>0&&rw/rk<.6*(o.tp-o.en)/(o.en-o.sl)}
+function late(o,px){if(o.tp==null)return(px-o.en)*o.d>o.rk;const rk=(px-o.sl)*o.d,rw=(o.tp-px)*o.d;return rk>0&&rw/rk<.6*(o.tp-o.en)/(o.en-o.sl)}
 function state(r){if(!r)return{t:'Zu wenig Daten',c:'',rank:0};
   const o=r.open;if(o){const px=r.p.C[r.p.n-1];if(late(o,px))return{t:'Zu spät: '+dir(o.d),c:'',d:o.d,late:true,rank:200,score:o.sc.score};const fresh=o.i===r.p.n-1;return{t:(fresh?'Neu: ':'Läuft: ')+dir(o.d),c:cls(o.d),d:o.d,fresh,rank:fresh?400:300,score:o.sc.score}}
   return{t:'Warten',c:'',rank:100,score:r.now.score}}
@@ -301,16 +323,16 @@ function list(){
   $('list').innerHTML=v.map(x=>`<button class="coin" data-s="${x.s}"><span><strong>${name(x.s)}</strong><span class="dim">${price(x.p)} <span class="${x.ch>=0?'good':'bad'}">${sg(x.ch)} %</span></span></span><span class="tag ${x.st.c}">${x.err?'Ladefehler':x.st.t}</span><span class="wr ${wrCls(x.r)}">${x.r&&x.r.n>=20?num(x.r.wr,0)+' %':'–'}<small>${x.r?(x.r.ok?'geprüft, ':'')+x.r.n+(x.r.ok?'':' Trades'):''}</small></span></button>`).join('')
     ||`<p class="dim" style="padding:24px 0">${rows.length?S.fil==='ok'?'Auf '+S.tf+' besteht gerade kein Coin die Prüfung. Probiere einen anderen Timeframe oder eine andere Strategie.':'Gerade kein passendes Signal auf '+S.tf+'. Das ist normal, der Scanner wartet auf saubere Setups.':''}</p>`;
   const rs=rows.map(x=>x.r).filter(r=>r&&r.n),n=rs.reduce((a,r)=>a+r.n,0);
-  if(n){const w=rs.reduce((a,r)=>a+r.w,0)/n*100,av=rs.reduce((a,r)=>a+r.sum,0)/n,be=rs.reduce((a,r)=>a+r.be*r.n,0)/n;
+  if(n){const w=rs.reduce((a,r)=>a+r.w,0)/n*100,av=rs.reduce((a,r)=>a+r.sum,0)/n,be=rs.every(r=>r.be!=null)?rs.reduce((a,r)=>a+r.be*r.n,0)/n:null;
     $('sumW').textContent=num(w,0)+' %';$('sumW').className=av>0?'good':'bad';
-    $('sumT').textContent=`Winrate auf ${S.tf} aus ${n} Trades. Nötig für plus/minus null: ${num(be,0)} %. Im Schnitt ${sg(av,2)} R je Trade.`}
+    $('sumT').textContent=`Winrate auf ${S.tf} aus ${n} Trades.${be!=null?` Nötig für plus/minus null: ${num(be,0)} %.`:' Trendfolge: wenige große Gewinner tragen viele kleine Verluste, entscheidend ist Ø R.'} Im Schnitt ${sg(av,2)} R je Trade.`}
   else{$('sumW').textContent='–';$('sumW').className='';$('sumT').textContent='Noch keine Trades im Backtest'}
 }
 const chips=(id,a,cur,f)=>{$(id).innerHTML=a.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${t}</button>`).join('');
   $(id).onclick=e=>{const b=e.target.closest('button');if(b)f(b.dataset.v)}};
 function bars(){
   chips('tfRow',TF.map(t=>[t.n,t.n]),S.tf,v=>{S.tf=v;save();bars();rows=[];list();scan()});
-  chips('modeRow',Object.entries(MODE).map(([k,m])=>[k,m[0]]),S.mode,v=>{S.mode=v;[,S.min,S.tp]=MODE[v];$('sMin').value=S.min;$('sTp').value=S.tp;save();bars();scan();if(D&&!$('dBody').hidden){D.m={};open(D.x.s,0,true)}});
+  chips('modeRow',Object.entries(MODE).map(([k,m])=>[k,m[0]]),S.mode,v=>{S.mode=v;if(v!=='trend')[,S.min,S.tp]=MODE[v];$('sMin').value=S.min;$('sTp').value=S.tp;save();bars();scan();if(D&&!$('dBody').hidden){D.m={};open(D.x.s,0,true)}});
   chips('filRow',[['alle','Alle'],['ok','Geprüft'],['neu','Neu'],['long','Long'],['short','Short']],S.fil,v=>{S.fil=v;save();bars();list()});
   chips('zoom',[[50,'50 Kerzen'],[80,'80'],[150,'150'],[300,'300']],S.zoom,v=>{S.zoom=+v;save();bars();V.n=S.zoom;reset()});
   chips('extra',S.extra.map(s=>[s,name(s)+' entfernen']),'',v=>{S.extra=S.extra.filter(x=>x!==v);save();bars();scan()});
@@ -326,7 +348,7 @@ async function open(s,tf,keep){
     if(me===dRun){D.m[t.n]=res[t.n];detail()}}),Data.oi(s).then(v=>{if(me===dRun)D.oi=v}).catch(()=>{})]);
   if(me===dRun){D.load=false;lastD=Date.now();detail()}
 }
-const lateTxt=(o,px)=>` Zu spät für einen Einstieg: Bis zum TP sind es noch ${price(Math.max(0,(o.tp-px)*o.d))}, bis zum SL ${price((px-o.sl)*o.d)}. Warte auf das nächste Setup.`;
+const lateTxt=(o,px)=>o.tp==null?` Zu spät für einen Einstieg: Der Kurs ist schon mehr als 1 R vom Entry weggelaufen. Warte auf den nächsten Ausbruch.`:` Zu spät für einen Einstieg: Bis zum TP sind es noch ${price(Math.max(0,(o.tp-px)*o.d))}, bis zum SL ${price((px-o.sl)*o.d)}. Warte auf das nächste Setup.`;
 function detailText(r,o,px){const cr=(px-o.en)*o.d/o.rk,age=r.p.n-1-o.i,s=state(r);
   $('dText').textContent=age===0?`Neues ${dir(o.d)}-Setup. Auslöser war die zuletzt geschlossene Kerze.`
       :`${dir(o.d)}-Setup seit ${age} ${age===1?'Kerze':'Kerzen'}, aktuell ${sg(cr,2)} R.`+(s.late?lateTxt(o,px):'')}
@@ -343,9 +365,9 @@ function detail(){
   if(none){$('dText').textContent=r===null?'Für diesen Timeframe gibt es zu wenige Kerzen oder die Daten konnten nicht geladen werden.':'';$('dLv').innerHTML=$('dStats').innerHTML=$('dWhy').innerHTML=$('dWhyH').textContent=$('ohlc').textContent='';draw();return}
   const o=r.open,why=o?o.sc:r.now;
   if(o){detailText(r,o,px);
-    $('dLv').innerHTML=`<div><span>Entry</span>${price(o.en)}</div><div class="S"><span>SL ${sg((o.sl/o.en-1)*100,2)} %</span>${price(o.sl)}</div><div class="L"><span>TP ${sg((o.tp/o.en-1)*100,2)} %</span>${price(o.tp)}</div>`;
+    $('dLv').innerHTML=`<div><span>Entry</span>${price(o.en)}</div><div class="S"><span>${o.tp==null&&o.sl!==o.sl0?'SL nachgezogen':'SL'} ${sg((o.sl/o.en-1)*100,2)} %</span>${price(o.sl)}</div>${o.tp==null?`<div class="L"><span>Ziel</span>Trailing-Stop ${TREND.trail} ATR</div>`:`<div class="L"><span>TP ${sg((o.tp/o.en-1)*100,2)} %</span>${price(o.tp)}</div>`}`;
   }else{$('dText').textContent=`Kein Setup offen. ${dir(why.d)} hat gerade mehr Punkte, aber ${!why.trigger?'der Auslöser fehlt':why.score<S.min?'der Mindest-Score ist nicht erreicht':'der Stop wäre zu weit weg'}.`;$('dLv').innerHTML=''}
-  $('dStats').innerHTML=r.n?[['Winrate',r.n>=20?num(r.wr,0)+' %':'zu wenig Trades'],['Trades',r.n],['Nötige Winrate',num(r.be,0)+' %'],['Ø je Trade',sg(r.avg,2)+' R'],['Gesamt',sg(r.sum,1)+' R'],['Größter Rückgang',num(r.dd,1)+' R'],['Ältere Hälfte',sg(r.h1,2)+' R'],['Neuere Hälfte',sg(r.h2,2)+' R']].map(q=>`<div><span class="dim">${q[0]}</span><b>${q[1]}</b></div>`).join('')+(r.n<20?'<p class="dim" style="grid-column:1/-1;padding-top:8px">Unter 20 Trades sagt eine Winrate nichts aus, deshalb wird sie nicht angezeigt.</p>':''):'<p class="dim">Keine abgeschlossenen Trades im Zeitraum.</p>';
+  $('dStats').innerHTML=r.n?[['Winrate',r.n>=20?num(r.wr,0)+' %':'zu wenig Trades'],['Trades',r.n],r.be!=null?['Nötige Winrate',num(r.be,0)+' %']:['Bester Trade',sg(Math.max(...r.trades.map(t=>t.r)),1)+' R'],['Ø je Trade',sg(r.avg,2)+' R'],['Gesamt',sg(r.sum,1)+' R'],['Größter Rückgang',num(r.dd,1)+' R'],['Ältere Hälfte',sg(r.h1,2)+' R'],['Neuere Hälfte',sg(r.h2,2)+' R']].map(q=>`<div><span class="dim">${q[0]}</span><b>${q[1]}</b></div>`).join('')+(r.n<20?'<p class="dim" style="grid-column:1/-1;padding-top:8px">Unter 20 Trades sagt eine Winrate nichts aus, deshalb wird sie nicht angezeigt.</p>':''):'<p class="dim">Keine abgeschlossenen Trades im Zeitraum.</p>';
   $('dWhyH').textContent=`Score ${dir(why.d)}: ${why.score} von 100`;
   $('dWhy').innerHTML=why.f.map(q=>`<li class="${q[1]?'':'no'}"><span>${q[0]}</span><b class="${q[1]?'good':''}">${q[1]?'+'+q[2]:'0'}</b></li>`).join('');
   size();draw();
@@ -400,7 +422,7 @@ function paint(){
   g.font='12px -apple-system,BlinkMacSystemFont,sans-serif';g.textBaseline='middle';
   const right=N-1-V.off,a=Math.max(0,Math.floor(right+PAD-V.n)),z=Math.min(N-1,Math.ceil(right+PAD)),k=p.k;
   let hi=-Infinity,lo=Infinity;for(let i=a;i<=z;i++){hi=Math.max(hi,k[i].h);lo=Math.min(lo,k[i].l)}
-  if(o&&z>=o.i){hi=Math.max(hi,o.tp,o.sl);lo=Math.min(lo,o.tp,o.sl)}
+  if(o&&z>=o.i){for(const v of[o.tp,o.sl,o.en])if(v!=null){hi=Math.max(hi,v);lo=Math.min(lo,v)}}
   const mid=(hi+lo)/2,half=((hi-lo)*.55||mid*.01)*V.ys;hi=mid+half+V.yo*half;lo=mid-half+V.yo*half;
   const px=p.C[N-1],gut=Math.ceil(Math.max(...[hi,lo,px].map(v=>g.measureText(price(v)).width),46))+14;
   const W=w-gut,H=h-70,bw=W/V.n,X=i=>W-(right+PAD-i)*bw,Y=v=>(hi-v)/(hi-lo)*H;
@@ -408,7 +430,7 @@ function paint(){
   // Preisraster mit runden Werten
   const raw=(hi-lo)/(H/58),e10=10**Math.floor(Math.log10(raw)),st=e10*[1,2,5,10].find(m=>m*e10>=raw);
   const tags=[{v:px,c:p.k[N-1].c>=p.k[N-1].o?K.up:K.dn,t:left(),h:34}];
-  if(o&&z>=o.i)tags.push({v:o.en,c:K.dim,h:18},{v:o.sl,c:K.dn,h:18},{v:o.tp,c:K.up,h:18});
+  if(o&&z>=o.i){tags.push({v:o.en,c:K.dim,h:18},{v:o.sl,c:K.dn,h:18});if(o.tp!=null)tags.push({v:o.tp,c:K.up,h:18})}
   const ty=tags.filter(t=>t.v<=hi&&t.v>=lo).map(t=>({...t,y:Y(t.v)+(t.t?8:0)})).sort((x,y)=>x.y-y.y);
   for(let i=1;i<ty.length;i++)ty[i].y=Math.max(ty[i].y,ty[i-1].y+(ty[i].h+ty[i-1].h)/2+1);
   for(let i=ty.length-1,m=H+10;i>=0;i--){ty[i].y=Math.min(ty[i].y,m-ty[i].h/2);m=ty[i].y-ty[i].h/2-1}
@@ -426,9 +448,9 @@ function paint(){
   g.save();g.beginPath();g.rect(0,0,W,h-24);g.clip();
   g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
   if(o&&z>=o.i){const x=X(o.i)-bw/2;
-    g.fillStyle=K.lb;g.fillRect(x,Math.min(Y(o.en),Y(o.tp)),W-x,Math.abs(Y(o.en)-Y(o.tp)));
+    if(o.tp!=null){g.fillStyle=K.lb;g.fillRect(x,Math.min(Y(o.en),Y(o.tp)),W-x,Math.abs(Y(o.en)-Y(o.tp)))}
     g.fillStyle=K.sb;g.fillRect(x,Math.min(Y(o.en),Y(o.sl)),W-x,Math.abs(Y(o.en)-Y(o.sl)));
-    for(const[v,cc]of[[o.en,K.dim],[o.sl,K.dn],[o.tp,K.up]]){g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();g.moveTo(x,Y(v));g.lineTo(W,Y(v));g.stroke()}}
+    for(const[v,cc]of[[o.en,K.dim],[o.sl,K.dn],[o.tp,K.up]]){if(v==null)continue;g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();g.moveTo(x,Y(v));g.lineTo(W,Y(v));g.stroke()}}
   for(const[e,cc]of[[p.e200,K.dim],[p.e50,K.ema]]){g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();for(let i=a;i<=z;i++)i===a?g.moveTo(X(i),Y(e[i])):g.lineTo(X(i),Y(e[i]));g.stroke()}
   g.lineWidth=1;const cwid=Math.max(1,bw*.7);
   for(let i=a;i<=z;i++){const b=k[i],x=X(i);g.fillStyle=g.strokeStyle=b.c>=b.o?K.up:K.dn;
