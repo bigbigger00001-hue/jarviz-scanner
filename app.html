@@ -117,7 +117,7 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
       <div id="stage"><canvas id="chart" role="img" aria-label="Live-Kerzenchart mit Setup"></canvas><div id="axis"></div><button id="now" hidden>Zum Live-Kurs</button></div>
     </div>
     <div class="row" id="zoom" aria-label="Kerzen im Chart"></div>
-    <p class="dim" style="margin-top:8px">Wischen verschiebt, zwei Finger zoomen. Gedrückt halten zeigt das Fadenkreuz. Rechts an der Preisskala ziehen ändert die Höhe, Doppeltipp setzt zurück. Linien: EMA 50 violett, EMA 200 grau.</p>
+    <p class="dim" style="margin-top:8px">Wischen verschiebt, zwei Finger zoomen. Gedrückt halten zeigt das Fadenkreuz. Rechts an der Preisskala ziehen ändert die Höhe, Doppeltipp setzt zurück. Linien: EMA 50 violett, EMA 200 grau, gestrichelt grün Teil-TP 2 R. „Zum Live-Kurs“ setzt die Ansicht zurück.</p>
     <p id="dText" style="margin-top:14px"></p>
     <div class="lv" id="dLv"></div>
     <h3>Backtest dieses Timeframes</h3><div class="stats" id="dStats"></div>
@@ -277,6 +277,7 @@ if(S.v!==4){S.v=4;S.mode='trend';S.tf='4h';S.min=70;S.tp=1.5;save()}
 // Trend-Breakout: im Backtest 2024/2025 auf 4h und 1h als einzige Variante nach Gebühren im Plus
 const TREND={min:0,tp:0,bo:20,slAtr:2,trail:3,trailAt:0,maxAtr:9};
 const MODE={trend:['Trend-Breakout'],hoch:['Höhere Winrate',80,1],mitte:['Ausgewogen',70,1.5],weit:['Großes Ziel',70,3]};
+const tp2=o=>o.en+o.d*2*o.rk; // Orientierung: 2 R, kein Teil der Strategie
 const opt=()=>S.mode==='trend'?{...TREND,fee:+S.fee}:{min:+S.min,tp:+S.tp,fee:+S.fee};
 const tfOf=n=>TF.find(t=>t.n===n)||TF[2];
 const num=(x,d=1)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -350,8 +351,9 @@ async function open(s,tf,keep){
 }
 const lateTxt=(o,px)=>o.tp==null?` Zu spät für einen Einstieg: Der Kurs ist schon mehr als 1 R vom Entry weggelaufen. Warte auf den nächsten Ausbruch.`:` Zu spät für einen Einstieg: Bis zum TP sind es noch ${price(Math.max(0,(o.tp-px)*o.d))}, bis zum SL ${price((px-o.sl)*o.d)}. Warte auf das nächste Setup.`;
 function detailText(r,o,px){const cr=(px-o.en)*o.d/o.rk,age=r.p.n-1-o.i,s=state(r);
-  $('dText').textContent=age===0?`Neues ${dir(o.d)}-Setup. Auslöser war die zuletzt geschlossene Kerze.`
-      :`${dir(o.d)}-Setup seit ${age} ${age===1?'Kerze':'Kerzen'}, aktuell ${sg(cr,2)} R.`+(s.late?lateTxt(o,px):'')}
+  $('dText').textContent=(age===0?`Neues ${dir(o.d)}-Setup. Auslöser war die zuletzt geschlossene Kerze.`
+      :`${dir(o.d)}-Setup seit ${age} ${age===1?'Kerze':'Kerzen'}, aktuell ${sg(cr,2)} R.`)+(s.late?lateTxt(o,px):'')
+      +(o.tp==null&&!s.late?` Kein festes TP: Der SL wird ${TREND.trail} ATR hinter dem Hoch nachgezogen und nimmt den Gewinn mit. Wer zwischendurch sichern will, verkauft die Hälfte am Teil-TP. Im Test brachte das etwas weniger, dafür ruhigere Ergebnisse.`:'')}
 function detail(){
   const{x,m}=D,r=m[D.tf],s=state(r);golive();
   $('dName').textContent=name(x.s);
@@ -365,7 +367,7 @@ function detail(){
   if(none){$('dText').textContent=r===null?'Für diesen Timeframe gibt es zu wenige Kerzen oder die Daten konnten nicht geladen werden.':'';$('dLv').innerHTML=$('dStats').innerHTML=$('dWhy').innerHTML=$('dWhyH').textContent=$('ohlc').textContent='';draw();return}
   const o=r.open,why=o?o.sc:r.now;
   if(o){detailText(r,o,px);
-    $('dLv').innerHTML=`<div><span>Entry</span>${price(o.en)}</div><div class="S"><span>${o.tp==null&&o.sl!==o.sl0?'SL nachgezogen':'SL'} ${sg((o.sl/o.en-1)*100,2)} %</span>${price(o.sl)}</div>${o.tp==null?`<div class="L"><span>Ziel</span>Trailing-Stop ${TREND.trail} ATR</div>`:`<div class="L"><span>TP ${sg((o.tp/o.en-1)*100,2)} %</span>${price(o.tp)}</div>`}`;
+    $('dLv').innerHTML=`<div><span>Entry</span>${price(o.en)}</div><div class="S"><span>${o.tp==null&&o.sl!==o.sl0?'SL nachgezogen':'SL'} ${sg((o.sl/o.en-1)*100,2)} %</span>${price(o.sl)}</div>${o.tp==null?`<div class="L"><span>Teil-TP 2 R, optional</span>${price(tp2(o))}</div>`:`<div class="L"><span>TP ${sg((o.tp/o.en-1)*100,2)} %</span>${price(o.tp)}</div>`}`;
   }else{$('dText').textContent=`Kein Setup offen. ${dir(why.d)} hat gerade mehr Punkte, aber ${!why.trigger?'der Auslöser fehlt':why.score<S.min?'der Mindest-Score ist nicht erreicht':'der Stop wäre zu weit weg'}.`;$('dLv').innerHTML=''}
   $('dStats').innerHTML=r.n?[['Winrate',r.n>=20?num(r.wr,0)+' %':'zu wenig Trades'],['Trades',r.n],r.be!=null?['Nötige Winrate',num(r.be,0)+' %']:['Bester Trade',sg(Math.max(...r.trades.map(t=>t.r)),1)+' R'],['Ø je Trade',sg(r.avg,2)+' R'],['Gesamt',sg(r.sum,1)+' R'],['Größter Rückgang',num(r.dd,1)+' R'],['Ältere Hälfte',sg(r.h1,2)+' R'],['Neuere Hälfte',sg(r.h2,2)+' R']].map(q=>`<div><span class="dim">${q[0]}</span><b>${q[1]}</b></div>`).join('')+(r.n<20?'<p class="dim" style="grid-column:1/-1;padding-top:8px">Unter 20 Trades sagt eine Winrate nichts aus, deshalb wird sie nicht angezeigt.</p>':''):'<p class="dim">Keine abgeschlossenen Trades im Zeitraum.</p>';
   $('dWhyH').textContent=`Score ${dir(why.d)}: ${why.score} von 100`;
@@ -422,7 +424,7 @@ function paint(){
   g.font='12px -apple-system,BlinkMacSystemFont,sans-serif';g.textBaseline='middle';
   const right=N-1-V.off,a=Math.max(0,Math.floor(right+PAD-V.n)),z=Math.min(N-1,Math.ceil(right+PAD)),k=p.k;
   let hi=-Infinity,lo=Infinity;for(let i=a;i<=z;i++){hi=Math.max(hi,k[i].h);lo=Math.min(lo,k[i].l)}
-  if(o&&z>=o.i){for(const v of[o.tp,o.sl,o.en])if(v!=null){hi=Math.max(hi,v);lo=Math.min(lo,v)}}
+  if(o&&z>=o.i){for(const v of[o.tp??tp2(o),o.sl,o.en]){hi=Math.max(hi,v);lo=Math.min(lo,v)}}
   const mid=(hi+lo)/2,half=((hi-lo)*.55||mid*.01)*V.ys;hi=mid+half+V.yo*half;lo=mid-half+V.yo*half;
   const px=p.C[N-1],gut=Math.ceil(Math.max(...[hi,lo,px].map(v=>g.measureText(price(v)).width),46))+14;
   const W=w-gut,H=h-70,bw=W/V.n,X=i=>W-(right+PAD-i)*bw,Y=v=>(hi-v)/(hi-lo)*H;
@@ -430,7 +432,7 @@ function paint(){
   // Preisraster mit runden Werten
   const raw=(hi-lo)/(H/58),e10=10**Math.floor(Math.log10(raw)),st=e10*[1,2,5,10].find(m=>m*e10>=raw);
   const tags=[{v:px,c:p.k[N-1].c>=p.k[N-1].o?K.up:K.dn,t:left(),h:34}];
-  if(o&&z>=o.i){tags.push({v:o.en,c:K.dim,h:18},{v:o.sl,c:K.dn,h:18});if(o.tp!=null)tags.push({v:o.tp,c:K.up,h:18})}
+  if(o&&z>=o.i)tags.push({v:o.en,c:K.dim,h:18},{v:o.sl,c:K.dn,h:18},{v:o.tp??tp2(o),c:K.up,h:18});
   const ty=tags.filter(t=>t.v<=hi&&t.v>=lo).map(t=>({...t,y:Y(t.v)+(t.t?8:0)})).sort((x,y)=>x.y-y.y);
   for(let i=1;i<ty.length;i++)ty[i].y=Math.max(ty[i].y,ty[i-1].y+(ty[i].h+ty[i-1].h)/2+1);
   for(let i=ty.length-1,m=H+10;i>=0;i--){ty[i].y=Math.min(ty[i].y,m-ty[i].h/2);m=ty[i].y-ty[i].h/2-1}
@@ -450,6 +452,7 @@ function paint(){
   if(o&&z>=o.i){const x=X(o.i)-bw/2;
     if(o.tp!=null){g.fillStyle=K.lb;g.fillRect(x,Math.min(Y(o.en),Y(o.tp)),W-x,Math.abs(Y(o.en)-Y(o.tp)))}
     g.fillStyle=K.sb;g.fillRect(x,Math.min(Y(o.en),Y(o.sl)),W-x,Math.abs(Y(o.en)-Y(o.sl)));
+    if(o.tp==null){g.strokeStyle=K.up;g.lineWidth=1.5;g.setLineDash([6,4]);g.beginPath();g.moveTo(x,Y(tp2(o)));g.lineTo(W,Y(tp2(o)));g.stroke();g.setLineDash([])}
     for(const[v,cc]of[[o.en,K.dim],[o.sl,K.dn],[o.tp,K.up]]){if(v==null)continue;g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();g.moveTo(x,Y(v));g.lineTo(W,Y(v));g.stroke()}}
   for(const[e,cc]of[[p.e200,K.dim],[p.e50,K.ema]]){g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();for(let i=a;i<=z;i++)i===a?g.moveTo(X(i),Y(e[i])):g.lineTo(X(i),Y(e[i]));g.stroke()}
   g.lineWidth=1;const cwid=Math.max(1,bw*.7);
@@ -468,7 +471,7 @@ function paint(){
     g.fillStyle=K.bg;g.fillText(price(hi-y/H*(hi-lo)),W+7,y);g.fillText(s3,tx+6,h-10)}
   const pc=(b.c/b.o-1)*100;
   $('ohlc').innerHTML=`O ${price(b.o)} &nbsp;H ${price(b.h)} &nbsp;L ${price(b.l)} &nbsp;C ${price(b.c)} &nbsp;<span class="${pc>=0?'good':'bad'}">${sg(pc,2)} %</span>`;
-  $('now').hidden=V.off<3;
+  $('now').hidden=Math.abs(V.off)<3&&V.n===S.zoom&&V.ys===1&&!V.yo;
 }
 /* Gesten */
 {
@@ -504,7 +507,7 @@ function paint(){
   x.onpointerdown=e=>{ay=e.clientY;x.setPointerCapture(e.pointerId);if(e.timeStamp-at2<320){V.ys=1;V.yo=0;draw()}at2=e.timeStamp};
   x.onpointermove=e=>{if(ay===null)return;V.ys=Math.max(.2,Math.min(8,V.ys*Math.exp((e.clientY-ay)*.006)));ay=e.clientY;draw()};
   x.onpointerup=x.onpointercancel=()=>{ay=null};
-  $('now').onclick=()=>{V.off=0;draw()};
+  $('now').onclick=()=>reset();
   $('full').onclick=()=>{const f=document.body.classList.toggle('full');$('full').textContent=f?'Schließen':'Vollbild';if(!f&&V.ys===1)V.yo=0;draw()};
   addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('full'))$('full').click()});
 }
