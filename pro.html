@@ -62,7 +62,7 @@ canvas{display:block;width:100%;height:380px;touch-action:pan-y;user-select:none
 .sh{display:flex;align-items:center;gap:10px}
 .sh h2{font-size:18px;flex:1}
 .tag{display:inline-block;padding:5px 10px;border-radius:9px;font-weight:700;font-size:14px;background:var(--soft);color:var(--dim);white-space:nowrap}
-.L{background:var(--upbg);color:var(--up)}.S{background:var(--dnbg);color:var(--dn)}
+.L{background:var(--upbg);color:var(--up)}.S{background:var(--dnbg);color:var(--dn)}.P{background:rgba(255,195,92,.15);color:var(--gold)}
 .lv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .lv div{padding:9px 10px;border-radius:12px;background:var(--soft);font-weight:700;font-size:15px;overflow-wrap:anywhere}
 .lv span{display:block;font-weight:400;font-size:12px;color:var(--dim)}
@@ -232,6 +232,7 @@ const Engine=(()=>{
     if(o.bo){let ext=d>0?-Infinity:Infinity;for(let j=i-o.bo;j<i;j++)ext=d>0?Math.max(ext,k[j].h):Math.min(ext,k[j].l);
       const fb=[[`Schluss ${d>0?'über dem':'unter dem'} ${o.bo}-Kerzen-${d>0?'Hoch':'Tief'}`,(x.c-ext)*d>0],
         [`EMA 50 ${d>0?'über':'unter'} der EMA 200`,(e50[i]-e200[i])*d>0],[`Kurs ${d>0?'über':'unter'} der EMA 200`,(C[i]-e200[i])*d>0]];
+      if(o.btcF){const bm=o.btcF(x.t+o.tfms);fb.push(['BTC',!(bm!=null&&bm*d>o.btcMax)])}
       trig=fb.every(q=>q[1]);
       return{d,score:fb.filter(q=>q[1]).length,trigger:trig&&gate,gate,f:fb}}
     return{d,score:f.reduce((a,q)=>a+(q[1]?q[2]:0),0),trigger:trig&&gate,gate,f};
@@ -338,8 +339,8 @@ const TX={connecting:['Verbinde …','Connecting …'],autoSrc:['Automatisch','A
  analyse:['Chart analysieren','Analyze chart'],scan:['Scannen','Scan'],close:['Schließen','Close'],search:['Coin suchen, z. B. SOL','Search coin, e.g. SOL'],searchL:['Coin suchen','Search coin'],
  starting:['Startet …','Starting …'],anTitle:['Analyse','Analysis'],copy:['Kopieren','Copy'],lang:['Sprache','Language'],coinsScan:['Coins im Scanner','Coins in scanner'],feeL:['Gebühr je Seite (%)','Fee per side (%)'],
  stratT:['Die Strategie','The strategy'],chartT:['Chart bedienen','Using the chart'],
- stratB:[`<p><b>Long</b>, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. <b>Short</b> spiegelbildlich. Ein Docht reicht nicht. Einstieg ist die Eröffnung der nächsten Kerze.</p><p><b>Stop</b> 2 ATR vom Einstieg (das ist 1 R). Sobald der Trade 1 R im Plus war, wird der Stop nach jedem Kerzenschluss 3 ATR hinter das höchste Hoch der letzten 22 Kerzen gezogen. Er wird nie gelockert. Kein festes Ziel: TP1, TP2 und TP3 (1, 2 und 3 R) sind nur Orientierung.</p><p><b>Deine Regeln:</b> 4h, Coin „geprüft“, Signal „Neu“, nicht „zu spät“ (mehr als 1 R gelaufen), höchstens 1 % Risiko je Trade.</p><p><b>Getestet</b> mit 20 Coins (Binance Perpetual, Jan. 2024 bis Nov. 2025, 0,055 % Gebühr): auf 4h etwa +0,2 R je Trade in beiden Jahren, auf 1h knapp im Plus, auf 15m und darunter im Minus. Rücklauf-Einstiege, feste Ziele, RSI- und Bollinger-Strategien waren im selben Test schwächer. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>`,
-  `<p><b>Long</b> when a candle closes above the high of the previous 20 candles and both EMA 50 and price are above the EMA 200. <b>Short</b> mirrored. A wick is not enough. Entry is the open of the next candle.</p><p><b>Stop</b> 2 ATR from entry (that is 1 R). Once the trade has been 1 R in profit, the stop is moved after every candle close to 3 ATR behind the highest high of the last 22 candles. It is never loosened. No fixed target: TP1, TP2 and TP3 (1, 2 and 3 R) are guides only.</p><p><b>Your rules:</b> 4h, coin “checked”, signal “New”, not “too late” (more than 1 R moved), at most 1 % risk per trade.</p><p><b>Tested</b> on 20 coins (Binance perpetuals, Jan 2024 to Nov 2025, 0.055 % fee): on 4h about +0.2 R per trade in both years, on 1h slightly positive, on 15m and below negative. Pullback entries, fixed targets, RSI and Bollinger strategies did worse in the same test. Past results guarantee nothing. Not financial advice.</p>`],
+ stratB:[`<p><b>Long</b>, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. <b>Short</b> spiegelbildlich. Ein Docht reicht nicht. Einstieg ist die Eröffnung der nächsten Kerze.</p><p><b>Bitcoin-Filter:</b> Kein neuer Trade, wenn Bitcoin in den letzten 7 Tagen schon mehr als 5 % in dieselbe Richtung gelaufen ist. Ausbrüche, die nur vom ganzen Markt getragen werden, scheitern oft.</p><p><b>Stop</b> 2 ATR vom Einstieg (das ist 1 R). Sobald der Trade 1 R im Plus war, wird der Stop nach jedem Kerzenschluss 3 ATR hinter das höchste Hoch der letzten 22 Kerzen gezogen. Er wird nie gelockert. Kein festes Ziel: TP1, TP2 und TP3 (1, 2 und 3 R) sind nur Orientierung.</p><p><b>Deine Regeln:</b> 4h, Coin „geprüft“, Signal „Neu“, nicht „zu spät“ (mehr als 1 R gelaufen), höchstens 1 % Risiko je Trade.</p><p><b>Getestet</b> mit 20 Coins (Binance Perpetual, Jan. 2024 bis Nov. 2025, 0,055 % Gebühr): auf 4h mit Bitcoin-Filter etwa +0,35 R je Trade (2024) und +0,38 R (2025), ohne Filter etwa +0,2 R. Auf 1h knapp im Plus, auf 15m und darunter im Minus. Rücklauf-Einstiege, feste Ziele, RSI- und Bollinger-Strategien waren im selben Test schwächer. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>`,
+  `<p><b>Long</b> when a candle closes above the high of the previous 20 candles and both EMA 50 and price are above the EMA 200. <b>Short</b> mirrored. A wick is not enough. Entry is the open of the next candle.</p><p><b>Bitcoin filter:</b> no new trade if Bitcoin has already moved more than 5 % in the same direction over the last 7 days. Breakouts carried only by the whole market often fail.</p><p><b>Stop</b> 2 ATR from entry (that is 1 R). Once the trade has been 1 R in profit, the stop is moved after every candle close to 3 ATR behind the highest high of the last 22 candles. It is never loosened. No fixed target: TP1, TP2 and TP3 (1, 2 and 3 R) are guides only.</p><p><b>Your rules:</b> 4h, coin “checked”, signal “New”, not “too late” (more than 1 R moved), at most 1 % risk per trade.</p><p><b>Tested</b> on 20 coins (Binance perpetuals, Jan 2024 to Nov 2025, 0.055 % fee): on 4h with the Bitcoin filter about +0.35 R per trade (2024) and +0.38 R (2025), about +0.2 R without it. On 1h slightly positive, on 15m and below negative. Pullback entries, fixed targets, RSI and Bollinger strategies did worse in the same test. Past results guarantee nothing. Not financial advice.</p>`],
  chartB:[`<p>Wischen verschiebt, zwei Finger zoomen. Kerze antippen zeigt ihre Werte, gedrückt halten zeigt das Fadenkreuz. Rechte Preisskala ziehen streckt den Preis, untere Zeitachse ziehen ändert die Kerzenbreite. „Auto“ passt die Preisskala an, „Jetzt“ springt zum Live-Kurs, Doppeltipp setzt alles zurück.</p><p>Linien: EMA 50 violett, EMA 200 grau, gelb gestrichelt die Ausbruchsmarke (Hoch oder Tief der letzten 20 Kerzen), rot der Stop, grün gestrichelt TP1 bis TP3. Die laufende Kerze ist hinterlegt.</p>`,
   `<p>Swipe to move, pinch to zoom. Tap a candle to see its values, press and hold for the crosshair. Drag the right price scale to stretch prices, drag the bottom time axis to change candle width. “Auto” fits the price scale, “Now” jumps to the live price, a double tap resets everything.</p><p>Lines: EMA 50 purple, EMA 200 grey, dashed yellow the breakout mark (high or low of the last 20 candles), red the stop, dashed green TP1 to TP3. The running candle is shaded.</p>`]};
 function applyLang(){const l=S.lang==='en'?1:0;$('html').lang=S.lang;
@@ -348,8 +349,15 @@ function applyLang(){const l=S.lang==='en'?1:0;$('html').lang=S.lang;
   document.querySelectorAll('[data-ta]').forEach(e=>{const v=TX[e.dataset.ta];if(v)e.setAttribute('aria-label',v[l])});
   document.querySelectorAll('[data-tp]').forEach(e=>{const v=TX[e.dataset.tp];if(v)e.placeholder=v[l]})}
 const TREND={min:0,tp:0,bo:20,slAtr:2,trail:3,trailAt:0,maxAtr:9};
-const opt=()=>({...TREND,fee:+S.fee});
 const tfOf=n=>TF.find(t=>t.n===n)||TF[5];
+// Bitcoin-Filter: kein neuer Trade, wenn BTC in 7 Tagen schon mehr als 5 % in Trade-Richtung gelaufen ist
+const BTCMAX=.05,BTC={k:null,at:0,src:''};
+async function btc(){if(BTC.k&&Date.now()-BTC.at<3e5&&BTC.src===Data.label())return;
+  try{BTC.k=await Data.klines('BTCUSDT',tfOf('4h'));BTC.at=Date.now();BTC.src=Data.label()}catch(e){}}
+function btcMom(close){const k=BTC.k;if(!k)return null;let lo=0,hi=k.length-1,j=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(k[m].t+144e5<=close){j=m;lo=m+1}else hi=m-1}
+  return j>=42?k[j].c/k[j-42].c-1:null}
+const opt=(tf=C.tf)=>({...TREND,fee:+S.fee,btcMax:BTCMAX,tfms:MS[tf],btcF:BTC.k?btcMom:null});
 const num=(x,d=1)=>x.toLocaleString(LOC(),{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=(x,d=1)=>(x>0?'+':'')+num(x,d);
 const price=x=>{const a=Math.abs(x);return num(x,a>=1000?1:a>=10?2:a>=1?3:a>0?Math.min(10,3-Math.floor(Math.log10(a))):2)};
@@ -378,7 +386,7 @@ $('tfs').onclick=e=>{const b=e.target.closest('.tf');if(!b)return;C.tf=S.tf=b.da
 
 /* ---- Coin laden ---- */
 async function loadTf(tf,main){const me=C.run,sym=C.sym;
-  try{const k=await Data.klines(sym,tfOf(tf));if(me!==C.run)return;C.m[tf]=Engine.run(k,opt())}
+  try{await btc();const k=await Data.klines(sym,tfOf(tf));if(me!==C.run)return;C.m[tf]=Engine.run(k,opt(tf))}
   catch(e){if(me!==C.run)return;C.m[tf]=C.m[tf]||null;if(main)showErr(L('Kerzen konnten nicht geladen werden. Prüfe dein Internet oder wähle eine andere Börse.','Candles could not be loaded. Check your connection or choose another exchange.'))}
   tabs();if(tf===C.tf){render();golive()}}
 async function openCoin(sym){
@@ -397,11 +405,11 @@ function render(){
   const px=r?r.p.C[r.p.n-1]:x?x.p:null;$('cPx').textContent=px!=null?price(px):'–';
   if(x){$('cChg').textContent=sg(x.ch,2)+' %';$('cChg').className='chg '+(x.ch>=0?'L':'S')}else{$('cChg').textContent='';$('cChg').className='chg'}
   document.title=(px!=null?price(px)+' · ':'')+name(C.sym)+' · Master Pro';
-  $('sTag').className='tag '+(s.c||'');$('sTag').textContent=r===undefined?L('Lädt …','Loading …'):s.t;
+  const q0=r&&!r.open?plan(r):null;$('sTag').className='tag '+(q0?'P':s.c||'');$('sTag').textContent=r===undefined?L('Lädt …','Loading …'):q0?L('Geplant: ','Planned: ')+dir(q0.d)+(q0.weak?' ?':'')+(q0.block?' ⏸':''):s.t;
   setup(r,s);stats(r);draw();
 }
 function setup(r,s){
-  const o=r&&r.open;$('calc').hidden=!o||!!s.late;
+  const o=r&&r.open;$('calc').hidden=!r||!!s.late;
   if(!r){$('lv').innerHTML='';$('sText').textContent=r===null?L('Für diesen Timeframe gibt es zu wenige Kerzen oder keine Daten.','Not enough candles or no data for this timeframe.'):L('Kerzen werden geladen …','Loading candles …');return}
   const px=r.p.C[r.p.n-1];
   if(o){const age=r.p.n-1-o.i,cr=(px-o.en)*o.d/o.rk,moved=o.sl!==o.sl0;
@@ -410,12 +418,22 @@ function setup(r,s){
     $('sText').textContent=(age===0?L(`Neues ${dir(o.d)}-Signal: Die letzte geschlossene Kerze ist ausgebrochen.`,`New ${dir(o.d)} signal: the last closed candle broke out.`):L(`${dir(o.d)} läuft seit ${age} ${age===1?'Kerze':'Kerzen'}.`,`${dir(o.d)} running for ${age} ${age===1?'candle':'candles'}.`))
       +(s.late?L(' Zu spät für einen neuen Einstieg: Der Kurs ist schon mehr als 1 R gelaufen.',' Too late for a new entry: price has already moved more than 1 R.'):L(` Kein festes Ziel: Der Stop wird ${TREND.trail} ATR hinter dem Hoch nachgezogen, sobald 1 R erreicht ist. TP1 bis TP3 sind nur Orientierung.`,` No fixed target: once 1 R is reached, the stop trails ${TREND.trail} ATR behind the high. TP1 to TP3 are guides only.`));
     size()}
-  else{const m=marks(r);$('lv').innerHTML=`<div><span>${L('Long über','Long above')}</span>${price(m.hi)}</div><div><span>${L('Short unter','Short below')}</span>${price(m.lo)}</div><div><span>Trend</span>${m.trend>0?'Long':m.trend<0?'Short':L('neutral','neutral')}</div>`;
-    $('sText').textContent=m.trend?L(`Kein Signal offen. Ein ${dir(m.trend)}-Signal entsteht, wenn eine Kerze ${m.trend>0?'über '+price(m.hi):'unter '+price(m.lo)} schließt (${sg((((m.trend>0?m.hi:m.lo)/px)-1)*100,2)} % vom Kurs).`,`No open signal. A ${dir(m.trend)} signal appears when a candle closes ${m.trend>0?'above '+price(m.hi):'below '+price(m.lo)} (${sg((((m.trend>0?m.hi:m.lo)/px)-1)*100,2)} % from price).`):L('Kein Signal: Der Trend ist neutral (EMA 50 und Kurs liegen nicht auf derselben Seite der EMA 200). Dann gibt es keine Trades.','No signal: the trend is neutral (EMA 50 and price are not on the same side of the EMA 200). No trades then.')}
+  else{const q=plan(r),tfn=tfl(C.tf),upw=q.d>0?L('über','above'):L('unter','below');
+    $('lv').innerHTML=`<div><span>${L('Entry bei Ausbruch','Entry on breakout')}</span>${price(q.en)}</div><div class="s"><span>SL ${sg((q.sl/q.en-1)*100,2)} %</span>${price(q.sl)}</div><div><span>${L('Abstand','Distance')}</span>${sg((q.en/px-1)*100,2)} %</div>`
+      +[1,2,3].map(n=>`<div class="t"><span>TP${n} · ${n} R</span>${price(tpx(q,n))}</div>`).join('');
+    $('sText').textContent=(q.block?L(`Bitcoin-Filter aktiv: BTC ist in 7 Tagen ${sg(q.bm*100,1)} % gelaufen. Ein ${dir(q.d)}-Ausbruch würde jetzt nicht gehandelt. `,`Bitcoin filter active: BTC moved ${sg(q.bm*100,1)} % in 7 days. A ${dir(q.d)} breakout would not be traded now. `):'')+(q.weak?L('Trend unbestätigt: EMA 50 und Kurs liegen auf verschiedenen Seiten der EMA 200, die Richtung folgt der EMA 50. Solche Setups sind schwächer. ','Trend unconfirmed: EMA 50 and price are on different sides of the EMA 200, the direction follows the EMA 50. Such setups are weaker. '):'')
+      +L(`Geplantes ${dir(q.d)}-Setup: Es wird ausgelöst, wenn eine ${tfn}-Kerze ${upw} ${price(q.en)} schließt. Einstieg ist dann die Eröffnung der nächsten Kerze, SL und Ziele verschieben sich etwas mit. Kein festes Ziel: Ab 1 R wird der SL nachgezogen.`,
+           `Planned ${dir(q.d)} setup: it triggers when a ${tfn} candle closes ${upw} ${price(q.en)}. Entry is then the open of the next candle, SL and targets shift slightly with it. No fixed target: from 1 R the SL trails.`);
+    size()}
 }
 function marks(r){const p=r.p,n=p.n,k=p.k,i=n-1;let hi=-Infinity,lo=Infinity;for(let j=Math.max(0,i-20);j<i;j++){hi=Math.max(hi,k[j].h);lo=Math.min(lo,k[j].l)}
   const t=p.C[i]>p.e200[i]&&p.e50[i]>p.e200[i]?1:p.C[i]<p.e200[i]&&p.e50[i]<p.e200[i]?-1:0;return{hi,lo,trend:t}}
-function size(){const r=cur();if(!r||!r.open)return;const o=r.open,v=+$('risk').value,q=v/o.rk;
+// Setup: das offene Signal oder ein geplanter Ausbruch in Trendrichtung
+function plan(r){if(!r)return null;const o=r.open;
+  if(o)return{d:o.d,en:o.en,sl:o.sl,sl0:o.sl0,rk:o.rk,cost:o.cost,i:o.i,live:true};
+  const p=r.p,n=p.n,m=marks(r),A=p.atr[n-2]||p.atr[n-1],d=m.trend||(p.e50[n-1]>=p.e200[n-1]?1:-1),en=d>0?m.hi:m.lo,rk=TREND.slAtr*A;
+  const bm=btcMom(Date.now());return{d,en,sl:en-d*rk,sl0:en-d*rk,rk,cost:en*2*S.fee/100/rk,i:n-1,live:false,weak:!m.trend,bm,block:bm!=null&&bm*d>BTCMAX}}
+function size(){const r=cur(),o=plan(r);if(!o)return;const v=+$('risk').value,q=v/o.rk;
   $('riskOut').textContent=v>0?L(`${num(q,q>=100?0:q>=1?2:5)} ${name(C.sym)}, Positionswert ${num(q*o.en,0)} USDT. Am SL verlierst du etwa ${num(v*(1+o.cost),2)} USDT inklusive Gebühren.`,`${num(q,q>=100?0:q>=1?2:5)} ${name(C.sym)}, position value ${num(q*o.en,0)} USDT. At the SL you lose about ${num(v*(1+o.cost),2)} USDT including fees.`):L('Betrag eingeben.','Enter an amount.')}
 function stats(r){
   if(!r||!r.n){$('stats').innerHTML=r?`<p class="dim" style="grid-column:1/-1">${L('Keine abgeschlossenen Trades im Zeitraum.','No closed trades in this period.')}</p>`:'';$('bTag').textContent='–';$('bTag').className='tag';eq(null);return}
@@ -440,25 +458,25 @@ function tickBar(b,ts){
   const k=r.p.k,l=k[k.length-1],ms=MS[C.tf];if(b.t<l.t)return;
   if(b.t>l.t+ms*1.5){if(!C.load){C.load=true;loadTf(C.tf,true).then(()=>C.load=false)}return}
   const neu=b.t>l.t;if(neu){k.push(b);if(V.off>0)V.off++}else k[k.length-1]=b;
-  if(neu||Date.now()-lastRun>1000){lastRun=Date.now();const q=Engine.run(k,opt());if(q){C.m[C.tf]=q;render();if(neu)tabs()}}
+  if(neu||Date.now()-lastRun>1000){lastRun=Date.now();const q=Engine.run(k,opt(C.tf));if(q){C.m[C.tf]=q;render();if(neu)tabs()}}
   else{r.p.C[r.p.n-1]=b.c;draw()}
   if(neu&&stop)setTimeout(async()=>{const me=stop;const a=await me.fix();if(!a||stop!==me)return;const r2=cur(),k2=r2.p.k;let ch=false;
     for(const b of a.slice(0,-1)){const i=k2.findIndex(q=>q.t===b.t);if(i>=0&&i<k2.length-1&&['o','h','l','c','v'].some(f=>k2[i][f]!==b[f])){k2[i]=b;ch=true}}
-    if(ch){const q=Engine.run(k2,opt());if(q){C.m[C.tf]=q;render()}}},1500)}
+    if(ch){const q=Engine.run(k2,opt(C.tf));if(q){C.m[C.tf]=q;render()}}},1500)}
 const left=()=>{const r=cur();if(!r)return'';const k=r.p.k;let t=Math.max(0,Math.ceil((k[k.length-1].t+MS[C.tf]-Date.now()-skew)/1000));
   const d=Math.floor(t/86400),h=Math.floor(t/3600)%24,m=Math.floor(t/60)%60,z=x=>String(x).padStart(2,'0');return d?`${d}${L('T','d')} ${z(h)}:${z(m)}`:h?`${h}:${z(m)}:${z(t%60)}`:`${z(m)}:${z(t%60)}`};
 setInterval(()=>{if(document.hidden)return;$('clock').textContent=new Date(Date.now()+skew).toLocaleTimeString(LOC());if(cur())draw()},1000);
 
 /* ---- Chart ---- */
-const V={n:+S.zoom||80,off:0,ys:1,yo:0},PAD=4;let G=null,K=null,raf=0,hover=-1,hy=0,pinned=false;
+const V={n:+S.zoom||80,off:0,ys:1,yo:0},PAD=9;let G=null,K=null,raf=0,hover=-1,hy=0,pinned=false;
 function reset(){V.n=S.zoom;V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;draw()}
 function clamp(){const N=G?G.N:2000;V.n=Math.max(12,Math.min(500,N,V.n));V.off=Math.max(-V.n*.6,Math.min(N-8,V.off))}
 function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
 function col(n){const e=document.createElement('i');document.body.append(e);e.style.color=`var(--${n})`;const c=getComputedStyle(e).color;e.remove();return c}
 function paint(){
   const c=$('chart'),w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
-  const q=Math.min(devicePixelRatio||1,3),cw=Math.round(w*q),chh=Math.round(h*q);if(c.width!==cw||c.height!==chh){c.width=cw;c.height=chh}
-  const g=c.getContext('2d');g.setTransform(q,0,0,q,0,0);g.clearRect(0,0,w,h);
+  const dq=Math.min(devicePixelRatio||1,3),cw=Math.round(w*dq),chh=Math.round(h*dq);if(c.width!==cw||c.height!==chh){c.width=cw;c.height=chh}
+  const g=c.getContext('2d');g.setTransform(dq,0,0,dq,0,0);g.clearRect(0,0,w,h);
   if(!K)K={ink:col('ink'),dim:col('dim'),line:col('line'),up:col('up'),dn:col('dn'),ema:col('ema'),e200:col('e200'),gold:col('gold'),bg:col('bg'),soft:col('soft'),upbg:col('upbg'),dnbg:col('dnbg')};
   const r=cur();g.font='12px -apple-system,BlinkMacSystemFont,sans-serif';g.textBaseline='middle';
   if(!r){G=null;g.fillStyle=K.dim;g.textAlign='center';g.fillText(r===null?L('Keine Daten für diesen Timeframe','No data for this timeframe'):L('Lädt …','Loading …'),w/2,h/2);g.textAlign='left';$('ohlc').textContent='';return}
@@ -466,7 +484,7 @@ function paint(){
   const right=N-1-V.off,a=Math.max(0,Math.floor(right+PAD-V.n)),z=Math.min(N-1,Math.ceil(right+PAD));
   let hi=-Infinity,lo=Infinity;for(let i=a;i<=z;i++){hi=Math.max(hi,k[i].h);lo=Math.min(lo,k[i].l)}
   if(!(hi>lo)){hi=k[N-1].h*1.01;lo=k[N-1].l*.99}
-  const show=o&&z>=o.i;if(show)for(const v of[o.en,o.sl,tpx(o,1)]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
+  const q=plan(r),show=!!q&&(!q.live||z>=q.i);if(show)for(const v of[q.en,q.sl,tpx(q,1)]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const mid=(hi+lo)/2,half=((hi-lo)*.55||mid*.01)*V.ys;hi=mid+half+V.yo*half;lo=mid-half+V.yo*half;
   const px=p.C[N-1],gut=Math.ceil(Math.max(...[hi,lo,px].map(v=>g.measureText(price(v)).width),46))+14;
   const W=w-gut,AX=24,H=h-AX-44,bw=W/V.n,X=i=>W-(right+PAD-i)*bw,Y=v=>(hi-v)/(hi-lo)*H;
@@ -475,8 +493,7 @@ function paint(){
   // Preisraster
   const raw=(hi-lo)/(H/58),e10=10**Math.floor(Math.log10(raw)),st=e10*[1,2,5,10].find(x=>x*e10>=raw);
   const tags=[{v:px,c:k[N-1].c>=k[N-1].o?K.up:K.dn,t:left(),h:34,f:K.bg}];
-  if(show){tags.push({v:o.en,c:K.dim,h:18,f:K.bg},{v:o.sl,c:K.dn,h:18,f:K.bg});[1,2,3].forEach(n=>tags.push({v:tpx(o,n),c:K.up,h:18,f:K.bg,l:'TP'+n}))}
-  else if(m.trend)tags.push({v:m.trend>0?m.hi:m.lo,c:K.gold,h:18,f:K.bg});
+  if(show){tags.push({v:q.en,c:q.live?K.dim:K.gold,h:18,f:K.bg,l:q.live?'Entry':L('Entry geplant','Planned entry')},{v:q.sl,c:K.dn,h:18,f:K.bg,l:'SL'});[1,2,3].forEach(n=>tags.push({v:tpx(q,n),c:K.up,h:18,f:K.bg,l:'TP'+n}))}
   const ty=tags.filter(t=>t.v<=hi&&t.v>=lo).map(t=>({...t,y:Y(t.v)+(t.t?8:0)})).sort((x,y)=>x.y-y.y);
   for(let i=1;i<ty.length;i++)ty[i].y=Math.max(ty[i].y,ty[i-1].y+(ty[i].h+ty[i-1].h)/2+1);
   for(let i=ty.length-1,mm=H+12;i>=0;i--){ty[i].y=Math.min(ty[i].y,mm-ty[i].h/2);mm=ty[i].y-ty[i].h/2-1}
@@ -494,15 +511,13 @@ function paint(){
   // laufende Kerze hinterlegen
   if(N-1>=a&&N-1<=z){g.fillStyle=K.soft;g.fillRect(X(N-1)-bw/2,0,bw,h-AX)}
   g.save();g.beginPath();g.rect(0,0,W,H);g.clip();
-  // offener Trade: Risiko- und Zielbereich
-  if(show){const x=X(o.i)-bw/2;
-    g.fillStyle=K.dnbg;g.fillRect(x,Math.min(Y(o.en),Y(o.sl)),W-x,Math.abs(Y(o.en)-Y(o.sl)));
-    g.fillStyle=K.upbg;g.fillRect(x,Math.min(Y(o.en),Y(tpx(o,1))),W-x,Math.abs(Y(o.en)-Y(tpx(o,1))));
-    g.lineWidth=1.5;g.strokeStyle=K.dim;g.beginPath();g.moveTo(x,Y(o.en));g.lineTo(W,Y(o.en));g.stroke();
-    g.strokeStyle=K.dn;g.beginPath();g.moveTo(x,Y(o.sl));g.lineTo(W,Y(o.sl));g.stroke();
-    g.setLineDash([6,4]);g.strokeStyle=K.up;for(const n of[1,2,3]){const y=Y(tpx(o,n));g.beginPath();g.moveTo(x,y);g.lineTo(W,y);g.stroke()}g.setLineDash([])}
-  // Ausbruchsmarke der letzten 20 Kerzen
-  if(!show){for(const d of[1,-1]){if(m.trend&&m.trend!==d)continue;const v=d>0?m.hi:m.lo;g.strokeStyle=K.gold;g.globalAlpha=m.trend?1:.45;g.setLineDash([6,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(X(Math.max(a,N-21))-bw/2,Y(v));g.lineTo(W,Y(v));g.stroke();g.setLineDash([]);g.globalAlpha=1}}
+  // Setup: Risiko- und Zielbereich (geplant: ab der laufenden Kerze, gestrichelt)
+  if(show){const x=q.live?X(q.i)-bw/2:X(Math.max(a,N-21))-bw/2,x0=q.live?x:X(N-1)-bw/2;
+    g.globalAlpha=q.live?1:.75;g.fillStyle=K.dnbg;g.fillRect(x0,Math.min(Y(q.en),Y(q.sl)),W-x0,Math.abs(Y(q.en)-Y(q.sl)));
+    g.fillStyle=K.upbg;g.fillRect(x0,Math.min(Y(q.en),Y(tpx(q,1))),W-x0,Math.abs(Y(q.en)-Y(tpx(q,1))));g.globalAlpha=1;g.lineWidth=1.5;
+    g.strokeStyle=q.live?K.dim:K.gold;if(!q.live)g.setLineDash([6,4]);g.beginPath();g.moveTo(x,Y(q.en));g.lineTo(W,Y(q.en));g.stroke();g.setLineDash([]);
+    g.strokeStyle=K.dn;if(!q.live)g.setLineDash([2,3]);g.beginPath();g.moveTo(x0,Y(q.sl));g.lineTo(W,Y(q.sl));g.stroke();
+    g.setLineDash([6,4]);g.strokeStyle=K.up;for(const n of[1,2,3]){const y=Y(tpx(q,n));g.beginPath();g.moveTo(x0,y);g.lineTo(W,y);g.stroke()}g.setLineDash([])}
   // EMAs
   for(const[e,cc]of[[p.e200,K.e200],[p.e50,K.ema]]){g.strokeStyle=cc;g.lineWidth=1.5;g.beginPath();for(let i=a;i<=z;i++)i===a?g.moveTo(X(i),Y(e[i])):g.lineTo(X(i),Y(e[i]));g.stroke()}
   // Kerzen
@@ -516,8 +531,8 @@ function paint(){
     if(t.d>0){g.moveTo(x1,yb-sz);g.lineTo(x1-sz,yb+sz*.7);g.lineTo(x1+sz,yb+sz*.7)}else{g.moveTo(x1,yb+sz);g.lineTo(x1-sz,yb-sz*.7);g.lineTo(x1+sz,yb-sz*.7)}g.fill();
     g.fillStyle=K.bg;g.strokeStyle=cc;g.lineWidth=2;g.beginPath();g.arc(x2,Y(ex),Math.max(3,sz*.6),0,7);g.fill();g.stroke();g.lineWidth=1;
     if(bw>3.5){const s=sg(t.r,1)+'R',tw=g.measureText(s).width;g.fillStyle=cc;g.fillText(s,Math.min(W-tw-2,x2+6),Y(ex)+(t.d>0?-10:10))}}
-  if(show){const x1=X(o.i),yb=o.d>0?Y(k[o.i].l)+sz+4:Y(k[o.i].h)-sz-4;g.fillStyle=o.d>0?K.up:K.dn;g.beginPath();
-    if(o.d>0){g.moveTo(x1,yb-sz);g.lineTo(x1-sz,yb+sz*.7);g.lineTo(x1+sz,yb+sz*.7)}else{g.moveTo(x1,yb+sz);g.lineTo(x1-sz,yb-sz*.7);g.lineTo(x1+sz,yb-sz*.7)}g.fill()}
+  if(show&&q.live){const x1=X(q.i),yb=q.d>0?Y(k[q.i].l)+sz+4:Y(k[q.i].h)-sz-4;g.fillStyle=q.d>0?K.up:K.dn;g.beginPath();
+    if(q.d>0){g.moveTo(x1,yb-sz);g.lineTo(x1-sz,yb+sz*.7);g.lineTo(x1+sz,yb+sz*.7)}else{g.moveTo(x1,yb+sz);g.lineTo(x1-sz,yb-sz*.7);g.lineTo(x1+sz,yb-sz*.7)}g.fill()}
   // Live-Linie
   g.strokeStyle=ty.find(t=>t.t)?.c||K.dim;g.setLineDash([3,3]);g.beginPath();g.moveTo(0,Y(px));g.lineTo(W,Y(px));g.stroke();g.setLineDash([]);
   g.restore();
@@ -526,7 +541,8 @@ function paint(){
   g.globalAlpha=.4;for(let i=a;i<=z;i++){const b=k[i],vh=(b.v||0)/vm*38;g.fillStyle=b.c>=b.o?K.up:K.dn;g.fillRect(X(i)-cwd/2,h-AX-2-vh,cwd,vh)}g.globalAlpha=1;
   g.restore();
   // Preisetiketten
-  for(const t of ty){g.fillStyle=t.c;g.fillRect(W+2,t.y-t.h/2,gut-2,t.h);g.fillStyle=t.f;g.fillText(price(t.v),W+7,t.y-(t.t?7:0));if(t.t)g.fillText(t.t,W+7,t.y+9)}
+  for(const t of ty){g.fillStyle=t.c;g.fillRect(W+2,t.y-t.h/2,gut-2,t.h);g.fillStyle=t.f;g.fillText(price(t.v),W+7,t.y-(t.t?7:0));if(t.t)g.fillText(t.t,W+7,t.y+9);
+    if(t.l){const y=Y(t.v);if(y>8&&y<H-4){g.font='bold 11px -apple-system,BlinkMacSystemFont,sans-serif';g.textAlign='right';g.fillStyle=t.c;g.fillText(t.l,W-6,y-8);g.textAlign='left';g.font='12px -apple-system,BlinkMacSystemFont,sans-serif'}}}
   // Fadenkreuz und Werte
   if(hover>=N)hover=N-1;const b=hover>=0?k[hover]:k[N-1];
   const full=t=>new Date(t).toLocaleString(LOC(),D8?{day:'2-digit',month:'2-digit',year:'numeric'}:{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -589,8 +605,8 @@ async function scan(){
   const me=++scanRun;busy=true;lastScan=Date.now();$('rescan').disabled=true;$('status').textContent=L('Lade Coins …','Loading coins …');const tf=tfOf(S.tf);let fail=0;
   try{const all=await Data.tickers();if(me!==scanRun)return;allT=all;if(!C.x){C.x=all.find(t=>t.s===C.sym)||null;render()}
     $('qList').innerHTML=all.map(x=>`<option value="${name(x.s)}">`).join('');
-    const next=all.slice(0,+S.count).map(x=>({...x,r:undefined}));let done=0;
-    await pool(next,5,async x=>{try{x.r=Engine.run(await Data.klines(x.s,tf),opt())}catch(e){x.r=null;x.err=true;fail++}
+    await btc();if(me!==scanRun)return;const next=all.slice(0,+S.count).map(x=>({...x,r:undefined}));let done=0;
+    await pool(next,5,async x=>{try{x.r=Engine.run(await Data.klines(x.s,tf),opt(S.tf))}catch(e){x.r=null;x.err=true;fail++}
       if(me!==scanRun)return;done++;$('status').textContent=L(`Scanne ${done} von ${next.length} …`,`Scanning ${done} of ${next.length} …`);if(done===next.length||done%5===0){rows=next.filter(q=>q.r!==undefined);list()}});
     if(me!==scanRun)return;rows=next;list();
     $('status').textContent=`${Data.label()}, ${tfl(S.tf)}, ${L('Stand','as of')} ${new Date().toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'})}`+(fail?L(`. ${fail} Coins nicht geladen.`,`. ${fail} coins not loaded.`):'');showErr('');status(stop?lastSt:0,stop?'':Data.label().split(' ')[0])}
@@ -620,19 +636,25 @@ $('rescan').onclick=scan;
 function analyse(){
   const r=cur(),s=state(r),tfn=tfl(C.tf);if(!r)return{html:`<p class="dim">${L('Noch keine Daten für diesen Timeframe.','No data for this timeframe yet.')}</p>`,text:''};
   const p=r.p,n=p.n,i=n-1,px=p.C[i],m=marks(r),o=r.open,A=p.atr[n-2],e50=p.e50[i],e200=p.e200[i];
-  const up=d=>d>0?L('über','above'):L('unter','below'),hl=d=>d>0?L('Hoch','high'):L('Tief','low');
+  const bm0=btcMom(Date.now()),up=d=>d>0?L('über','above'):L('unter','below'),hl=d=>d>0?L('Hoch','high'):L('Tief','low');
   const cond=d=>[[L(`Kerze schließt ${up(d)} ${price(d>0?m.hi:m.lo)} (${hl(d)} der letzten 20 Kerzen)`,`Candle closes ${up(d)} ${price(d>0?m.hi:m.lo)} (${hl(d)} of the last 20 candles)`),(px-(d>0?m.hi:m.lo))*d>0],
-    [`EMA 50 ${up(d)} EMA 200`,(e50-e200)*d>0],[L(`Kurs ${up(d)} EMA 200`,`Price ${up(d)} EMA 200`),(px-e200)*d>0]];
+    [`EMA 50 ${up(d)} EMA 200`,(e50-e200)*d>0],[L(`Kurs ${up(d)} EMA 200`,`Price ${up(d)} EMA 200`),(px-e200)*d>0],
+    [bm0==null?L('Bitcoin-Filter: keine BTC-Daten','Bitcoin filter: no BTC data'):L(`Bitcoin in 7 Tagen nicht über 5 % in ${dir(d)}-Richtung (jetzt ${sg(bm0*100,1)} %)`,`Bitcoin not more than 5 % in ${dir(d)} direction over 7 days (now ${sg(bm0*100,1)} %)`),bm0==null||!(bm0*d>BTCMAX)]];
   const dd=o?o.d:m.trend||(px>=e200?1:-1);
   const rules=[[L('Timeframe 4h','Timeframe 4h'),C.tf==='4h'],[L('Coin geprüft (Backtest in beiden Hälften im Plus)','Coin checked (backtest positive in both halves)'),!!r.ok],
     [L('Signal neu (letzte Kerze ist ausgebrochen)','Signal new (last candle broke out)'),!!(o&&o.i===n-1)],[L('Nicht zu spät (unter 1 R gelaufen)','Not too late (moved less than 1 R)'),!!(o&&!s.late)]];
-  const okAll=rules.every(q=>q[1]);
+  const okAll=rules.every(q=>q[1]),pl=plan(r),hits=rules.filter(q=>q[1]).length,upw=pl.d>0?L('über','above'):L('unter','below');
   const li=a=>`<ul>${a.map(q=>`<li><span>${q[0]}</span><b class="${q[1]?'up':'dim'}">${q[1]?'✓':'–'}</b></li>`).join('')}</ul>`;
   const trendTxt=m.trend>0?L('Aufwärtstrend: EMA 50 und Kurs über der EMA 200.','Uptrend: EMA 50 and price above the EMA 200.'):m.trend<0?L('Abwärtstrend: EMA 50 und Kurs unter der EMA 200.','Downtrend: EMA 50 and price below the EMA 200.'):L('Neutral: EMA 50 und Kurs liegen auf verschiedenen Seiten der EMA 200. Dann gibt es keine Signale.','Neutral: EMA 50 and price are on different sides of the EMA 200. No signals then.');
   const now=new Date().toLocaleString(LOC()),slL=o&&o.sl!==o.sl0?L('SL nachgezogen','SL trailed'):'SL';
   let html=`<p class="dim">${name(C.sym)}/USDT · ${tfn} · ${Data.label()} · ${now}</p>`;
-  html+=`<div class="verdict ${okAll?'L':'S'}">${okAll?L(`Nach deinen Regeln: ${dir(o.d)}-Einstieg erlaubt.`,`By your rules: ${dir(o.d)} entry allowed.`):L('Nach deinen Regeln: jetzt kein Einstieg.','By your rules: no entry now.')}</div>`;
-  html+=`<h3>${L('Deine Regeln','Your rules')}</h3>${li(rules)}`;
+  html+=`<div class="verdict ${pl.live?(okAll?'L':'P'):'P'}">${pl.live?(okAll?L(`Setup aktiv: ${dir(pl.d)}. Alle Regeln erfüllt.`,`Setup active: ${dir(pl.d)}. All rules met.`):L(`Setup aktiv: ${dir(pl.d)}. ${hits} von 4 Regeln erfüllt.`,`Setup active: ${dir(pl.d)}. ${hits} of 4 rules met.`))
+    :L(`Setup geplant: ${dir(pl.d)}, sobald eine ${tfn}-Kerze ${upw} ${price(pl.en)} schließt.${pl.weak?' Trend unbestätigt.':''}${pl.block?` Bitcoin-Filter: gerade gesperrt (BTC ${sg(pl.bm*100,1)} % in 7 Tagen).`:''}`,`Setup planned: ${dir(pl.d)} once a ${tfn} candle closes ${upw} ${price(pl.en)}.${pl.weak?' Trend unconfirmed.':''}${pl.block?` Bitcoin filter: blocked right now (BTC ${sg(pl.bm*100,1)} % in 7 days).`:''}`)}</div>`;
+  const rv=+$('risk').value,qty=rv>0?rv/pl.rk:0;
+  html+=`<h3>Setup</h3><ul><li><span>${L('Richtung','Direction')}</span><b class="${pl.d>0?'up':'dn'}">${dir(pl.d)}</b></li><li><span>${pl.live?'Entry':L('Entry bei Ausbruch','Entry on breakout')}</span><b>${price(pl.en)}</b></li><li><span>${pl.live&&pl.sl!==pl.sl0?L('SL nachgezogen','SL trailed'):'SL'} (${sg((pl.sl/pl.en-1)*100,2)} %)</span><b class="dn">${price(pl.sl)}</b></li>${[1,2,3].map(k=>`<li><span>TP${k} · ${k} R (${sg((tpx(pl,k)/pl.en-1)*100,2)} %)</span><b class="up">${price(tpx(pl,k))}</b></li>`).join('')}${pl.live?`<li><span>${L('Aktuell','Now')}</span><b>${sg((px-pl.en)*pl.d/pl.rk,2)} R</b></li>`:`<li><span>${L('Abstand zum Entry','Distance to entry')}</span><b>${sg((pl.en/px-1)*100,2)} %</b></li>`}${qty?`<li><span>${L(`Menge bei ${num(rv,0)} USDT Risiko`,`Size at ${num(rv,0)} USDT risk`)}</span><b>${num(qty,qty>=100?0:qty>=1?2:5)} ${name(C.sym)}</b></li>`:''}</ul>
+  <p class="dim" style="margin-top:6px">${L('TP1 bis TP3 sind Orientierung. Im Test war es am besten, ohne festes Ziel den SL ab 1 R nachzuziehen.','TP1 to TP3 are guides. In the test, trailing the SL from 1 R without a fixed target worked best.')}</p>
+  <button class="bb pri" id="showPlan" style="width:100%;margin-top:12px">${L('Setup im Chart zeigen','Show setup on chart')}</button>`;
+  html+=`<h3>${L('Regel-Check','Rule check')} (${hits}/4)</h3>${li(rules)}`;
   html+=`<h3>Trend</h3><p>${trendTxt} EMA 50 ${price(e50)}, EMA 200 ${price(e200)}, ATR ${price(A)}.</p>`;
   html+=`<h3>${L('Bedingungen für','Conditions for')} ${dir(dd)}</h3>${li(cond(dd))}<p class="dim" style="margin-top:6px">${L(`Die laufende Kerze zählt erst, wenn sie schließt (in ${left()}).`,`The running candle only counts once it closes (in ${left()}).`)}</p>`;
   if(o)html+=`<h3>${L('Offenes Setup','Open setup')}</h3><ul><li><span>${L('Richtung','Direction')}</span><b>${dir(o.d)}</b></li><li><span>Entry</span><b>${price(o.en)}</b></li><li><span>${slL}</span><b>${price(o.sl)}</b></li>${[1,2,3].map(k=>`<li><span>TP${k} (${k} R, ${L('nur Orientierung','guide only')})</span><b>${price(tpx(o,k))}</b></li>`).join('')}<li><span>${L('Aktuell','Now')}</span><b>${sg((px-o.en)*o.d/o.rk,2)} R</b></li></ul>`;
@@ -642,14 +664,16 @@ function analyse(){
   const tr=m.trend>0?L('aufwärts','up'):m.trend<0?L('abwärts','down'):'neutral';
   const text=[L(`Master Pro Analyse: ${name(C.sym)}/USDT ${tfn}, ${now}`,`Master Pro analysis: ${name(C.sym)}/USDT ${tfn}, ${now}`),
     L(`Kurs ${price(px)}. Trend: ${tr} (EMA50 ${price(e50)}, EMA200 ${price(e200)}, ATR ${price(A)}).`,`Price ${price(px)}. Trend: ${tr} (EMA50 ${price(e50)}, EMA200 ${price(e200)}, ATR ${price(A)}).`),
+    L(`Setup ${pl.live?'aktiv':'geplant'}: ${dir(pl.d)}, Entry ${price(pl.en)}, SL ${price(pl.sl)}, TP1/2/3 ${[1,2,3].map(k=>price(tpx(pl,k))).join(' / ')}${pl.live?'':`, ausgelöst bei Schluss ${upw} ${price(pl.en)}`}${pl.weak?', Trend unbestätigt':''}.`,`Setup ${pl.live?'active':'planned'}: ${dir(pl.d)}, entry ${price(pl.en)}, SL ${price(pl.sl)}, TP1/2/3 ${[1,2,3].map(k=>price(tpx(pl,k))).join(' / ')}${pl.live?'':`, triggered on a close ${upw} ${price(pl.en)}`}${pl.weak?', trend unconfirmed':''}.`),
     o?L(`Offenes ${dir(o.d)}-Setup: Entry ${price(o.en)}, ${slL} ${price(o.sl)}, TP1/2/3 ${[1,2,3].map(k=>price(tpx(o,k))).join(' / ')}, aktuell ${sg((px-o.en)*o.d/o.rk,2)} R. Status: ${s.t}.`,`Open ${dir(o.d)} setup: entry ${price(o.en)}, ${slL} ${price(o.sl)}, TP1/2/3 ${[1,2,3].map(k=>price(tpx(o,k))).join(' / ')}, now ${sg((px-o.en)*o.d/o.rk,2)} R. Status: ${s.t}.`)
      :L(`Kein Setup offen.${m.trend?` ${dir(m.trend)}-Signal bei Schluss ${up(m.trend)} ${price(m.trend>0?m.hi:m.lo)}.`:''}`,`No open setup.${m.trend?` ${dir(m.trend)} signal on a close ${up(m.trend)} ${price(m.trend>0?m.hi:m.lo)}.`:''}`),
     L(`Backtest ${tfn}: ${r.n} Trades, Winrate ${r.n>=20?num(r.wr,0)+' %':'–'}, Ø ${r.n?sg(r.avg,2):'–'} R, ${r.ok?'geprüft':'nicht geprüft'}.`,`Backtest ${tfn}: ${r.n} trades, win rate ${r.n>=20?num(r.wr,0)+' %':'–'}, avg ${r.n?sg(r.avg,2):'–'} R, ${r.ok?'checked':'not checked'}.`),
     L(`Regeln (4h, geprüft, neu, nicht zu spät): ${okAll?'erfüllt':'nicht erfüllt'}.`,`Rules (4h, checked, new, not too late): ${okAll?'met':'not met'}.`),
-    L('Strategie: Schluss über/unter dem 20-Kerzen-Hoch/Tief mit EMA50/EMA200-Filter, Stop 2 ATR, ab 1 R mit 3 ATR nachgezogen, kein festes Ziel.','Strategy: close above/below the 20-candle high/low with EMA50/EMA200 filter, stop 2 ATR, trailed by 3 ATR from 1 R, no fixed target.')].join('\n');
+    L('Strategie: Schluss über/unter dem 20-Kerzen-Hoch/Tief mit EMA50/EMA200-Filter und Bitcoin-Filter (BTC nicht über 5 % in 7 Tagen in Trade-Richtung), Stop 2 ATR, ab 1 R mit 3 ATR nachgezogen, kein festes Ziel.','Strategy: close above/below the 20-candle high/low with EMA50/EMA200 filter and Bitcoin filter (BTC not more than 5 % in trade direction over 7 days), stop 2 ATR, trailed by 3 ATR from 1 R, no fixed target.')].join('\n');
   return{html,text}}
 let anText='';
-$('openAn').onclick=()=>{const a=analyse();$('anBody').innerHTML=a.html;anText=a.text;$('copyMsg').textContent='';$('anS').hidden=false};
+$('openAn').onclick=()=>{V.off=0;hover=-1;pinned=false;draw();const a=analyse();$('anBody').innerHTML=a.html;anText=a.text;$('copyMsg').textContent='';$('anS').hidden=false;
+  const b=$('showPlan');if(b)b.onclick=()=>{$('anS').hidden=true;V.off=0;V.ys=1;V.yo=0;draw();$('box').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}};
 $('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(anText);ok=true}catch(e){}
   if(!ok){const t=document.createElement('textarea');t.value=anText;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.append(t);t.select();t.setSelectionRange(0,anText.length);try{ok=document.execCommand('copy')}catch(e){}t.remove()}
   $('copyMsg').textContent=ok?L('✓ Kopiert. Du kannst den Text jetzt einfügen, wo du willst.','✓ Copied. You can paste the text wherever you like.'):L('Kopieren war nicht möglich.','Copying was not possible.')};
