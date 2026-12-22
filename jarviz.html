@@ -73,7 +73,7 @@ input,select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 1
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;display:list-item;padding-top:10px}
 #empty{display:none}
-.lg li span:last-child{font-weight:700;white-space:nowrap}
+.lg li{align-items:center}.lg li>span{flex:1}.lg li>div{display:flex;align-items:center;gap:8px;flex:none}.lg li b{white-space:nowrap}.lg .chip{min-height:44px;font-size:14px}.lg li.me{background:var(--soft);margin:0 -8px;padding:8px;border-radius:10px}
 @media(min-width:900px){.cols{display:grid;grid-template-columns:380px minmax(0,1fr);gap:36px}#back{display:none}#empty{display:block;padding-top:80px;text-align:center}canvas{height:480px}.tfs{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media(max-width:899px){.open #home{display:none}#app:not(.open) #detail{display:none}}
 </style>
@@ -101,7 +101,7 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
   <details><summary>So entstehen Signal und Winrate</summary>
     <p class="dim">Trend-Breakout: Long, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. Short spiegelbildlich. Stop 2 ATR unter dem Einstieg, danach zieht er 3 ATR hinter dem höchsten Hoch nach. Es gibt kein festes Ziel, Gewinner laufen, bis der Stop greift. Die Winrate liegt deshalb nur bei etwa 35 bis 45 %, aber die Gewinne sind deutlich größer als die Verluste. Im Test mit 20 großen Coins (Binance Perpetual, Januar 2024 bis November 2025, 0,055 % Gebühr je Seite) lag die Strategie auf 4h bei etwa +0,2 R je Trade, auf 1h bei etwa +0,05 bis +0,1 R. Auf 15m und darunter war sie nach Gebühren im Minus. Die Regeln wurden nur mit 2024 entwickelt, 2025 diente als unabhängige Prüfung. Etwa die Hälfte der Monate war trotzdem negativ.</p><br>
     <p class="dim">Die Winrate kommt aus einem Backtest derselben Regeln über bis zu 2000 Kerzen: Einstieg zur Eröffnung der nächsten Kerze, ein Trade gleichzeitig, Stop wird nur auf geschlossenen Kerzen nachgezogen. Trifft eine Kerze den SL, zählt der SL. Ø R enthält Gebühren, aber keine Slippage und kein Funding. „Geprüft“ heißt: mindestens 20 Trades und in der älteren wie in der neueren Hälfte nach Gebühren im Plus. Unter 20 Trades zeigt der Scanner keine Winrate an. „Zu spät“ heißt: Der Kurs ist schon mehr als 1 R vom Entry weggelaufen. Der Teil-TP bei 2 R ist nur eine Orientierung und nicht Teil des Backtests.</p><br>
-    <p class="dim">Gescannt werden 20 feste große Coins (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, LTC, TRX, DOT, BCH, NEAR, UNI, ATOM, ETC, APT, FIL, SUI). Mit „Große 40“ kommen XLM, HBAR, AAVE, ICP, ARB, OP, INJ, TIA, SEI, RENDER, VET, ALGO, STX, GRT, CRV, SAND, MANA, IMX, LDO und EGLD dazu. Diese 20 und eigene Coins aus den Einstellungen wurden nicht mit der Strategie getestet. Das Live-Protokoll speichert jedes Signal, das der Scanner bei geöffneter App als „Neu“ oder „Läuft“ sieht, nur auf diesem Gerät. Das Ergebnis wird beim nächsten Scan desselben Timeframes eingetragen. „Limit voll“ heißt: Es laufen schon so viele Trades, wie in den Einstellungen erlaubt. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>
+    <p class="dim">Gescannt werden 20 feste große Coins (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, LTC, TRX, DOT, BCH, NEAR, UNI, ATOM, ETC, APT, FIL, SUI). Mit „Große 40“ kommen XLM, HBAR, AAVE, ICP, ARB, OP, INJ, TIA, SEI, RENDER, VET, ALGO, STX, GRT, CRV, SAND, MANA, IMX, LDO und EGLD dazu. Diese 20 und eigene Coins aus den Einstellungen wurden nicht mit der Strategie getestet. Das Live-Protokoll speichert jedes Signal, das der Scanner bei geöffneter App als „Neu“ oder „Läuft“ sieht, nur auf diesem Gerät. Das Ergebnis wird beim nächsten Scan desselben Timeframes eingetragen. Mit „Mein Trade“ markierst du, welche Signale du wirklich gehandelt hast. „Limit voll“ heißt: Du hast schon so viele eigene Trades offen, wie in den Einstellungen erlaubt. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>
   </details>
 </section>
 <section id="detail">
@@ -286,6 +286,7 @@ const wrCls=r=>r&&r.n>=20?(r.avg>0?'good':'bad'):'';
 /* Live-Protokoll: nur auf diesem Gerät */
 let LOG=[];try{LOG=JSON.parse(localStorage.getItem('jarvizlog')||'[]')}catch(e){}
 const saveLog=()=>{try{localStorage.setItem('jarvizlog',JSON.stringify(LOG.slice(-300)))}catch(e){}};
+const lk=e=>e.s+'|'+e.tf+'|'+e.t;
 function logSync(){
   const tf=S.tf,blocked=new Set();let ch=false;
   for(const x of rows){const r=x.r;if(!r)continue;const k=r.p.k;
@@ -294,13 +295,15 @@ function logSync(){
       if(t){e.st='zu';e.res=t.r;e.ex=t.ex;ch=true}
       else if(!(r.open&&k[r.open.i].t===e.t)&&k[0].t<e.t&&!k.some(q=>q.t===e.t)){e.st='weg';ch=true}}
     const o=r.open;if(!o||late(o,r.p.C[r.p.n-1]))continue;
-    const t0=k[o.i].t;if(LOG.some(e=>e.s===x.s&&e.tf===tf&&e.t===t0))continue;
-    if(LOG.filter(e=>e.st==='offen').length>=+S.max){blocked.add(x.s);continue}
-    LOG.push({s:x.s,tf,d:o.d,t:t0,en:o.en,rk:o.rk,st:'offen'});ch=true}
+    const t0=k[o.i].t;if(!LOG.some(e=>e.s===x.s&&e.tf===tf&&e.t===t0)){LOG.push({s:x.s,tf,d:o.d,t:t0,en:o.en,rk:o.rk,st:'offen',mine:false});ch=true}}
   if(ch)saveLog();
-  const z=LOG.filter(e=>e.st==='zu'),op=LOG.filter(e=>e.st==='offen').length,sm=z.reduce((a,e)=>a+e.res,0),w=z.filter(e=>e.res>0).length;
-  $('logSum').textContent=LOG.length?`${z.length} abgeschlossen, zusammen ${sg(sm,2)} R${z.length>=20?', Winrate '+num(w/z.length*100,0)+' %':''}. ${op} von max. ${S.max} offen.`:'Noch keine Signale. Jedes Signal, das der Scanner bei geöffneter App sieht, landet hier mit Ergebnis.';
-  $('log').innerHTML=LOG.slice(-30).reverse().map(e=>`<li><span>${name(e.s)} ${e.tf} ${dir(e.d)}, ${new Date(e.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}, Entry ${price(e.en)}</span><span class="${e.st==='zu'?(e.res>0?'good':'bad'):''}">${e.st==='zu'?sg(e.res,2)+' R':e.st==='weg'?'unbekannt':'offen'}</span></li>`).join('');
+  // Die Grenze zählt nur deine eigenen offenen Trades
+  const mineOpen=LOG.filter(e=>e.mine&&e.st==='offen').length;
+  if(mineOpen>=+S.max)for(const x of rows){const r=x.r;if(!r||!r.open)continue;const t0=r.p.k[r.open.i].t,e=LOG.find(q=>q.s===x.s&&q.tf===tf&&q.t===t0);if(!(e&&e.mine))blocked.add(x.s)}
+  const stat=a=>{const z=a.filter(e=>e.st==='zu'),sm=z.reduce((q,e)=>q+e.res,0),w=z.filter(e=>e.res>0).length;return`${z.length} abgeschlossen, zusammen ${sg(sm,2)} R${z.length>=20?', Winrate '+num(w/z.length*100,0)+' %':''}`};
+  const M=LOG.filter(e=>e.mine);
+  $('logSum').textContent=LOG.length?`Alle Signale: ${stat(LOG)}. Deine Trades: ${stat(M)}, ${mineOpen} von max. ${S.max} offen.`:'Noch keine Signale. Jedes Signal, das der Scanner bei geöffneter App sieht, landet hier mit Ergebnis. Tippe bei deinen echten Trades auf „Mein Trade“.';
+  $('log').innerHTML=LOG.slice(-40).reverse().map(e=>`<li class="${e.mine?'me':''}"><span>${name(e.s)} ${e.tf} ${dir(e.d)}, ${new Date(e.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}, Entry ${price(e.en)}</span><div><b class="${e.st==='zu'?(e.res>0?'good':'bad'):''}">${e.st==='zu'?sg(e.res,2)+' R':e.st==='weg'?'unbekannt':'offen'}</b><button class="chip" data-k="${lk(e)}" aria-pressed="${!!e.mine}">Mein Trade</button></div></li>`).join('');
   $('logClr').hidden=!LOG.length;
   return blocked}
 function list(){
@@ -499,6 +502,7 @@ $('list').onclick=e=>{const b=e.target.closest('.coin');if(b)open(b.dataset.s)};
 $('dTfs').onclick=e=>{const b=e.target.closest('button');if(b){D.tf=b.dataset.v;reset();detail()}};
 $('back').onclick=()=>{unlive();$('app').classList.remove('open');dRun++;D.load=false;scrollTo(0,0);tick()};
 $('scan').onclick=scan;
+$('log').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const x=LOG.find(q=>lk(q)===b.dataset.k);if(x){x.mine=!x.mine;saveLog();list()}};
 $('logClr').onclick=()=>{const b=$('logClr');if(b.dataset.ok){LOG=[];saveLog();delete b.dataset.ok;b.textContent='Protokoll leeren';list()}else{b.dataset.ok=1;b.textContent='Wirklich leeren? Nochmal tippen';setTimeout(()=>{delete b.dataset.ok;b.textContent='Protokoll leeren'},4000)}};
 for(const[id,key]of[['sCount','count'],['sMax','max'],['sFee','fee']]){$(id).value=S[key];$(id).onchange=()=>{const v=parseFloat($(id).value);if(!(v>=0)){$(id).value=S[key];return}S[key]=v;save();if(key==='max'){list();return}scan();if(D&&!$('dBody').hidden){D.m={};open(D.x.s,0,true)}}}
 $('sAdd').onchange=()=>{let v=$('sAdd').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;if(!v.endsWith('USDT'))v+='USDT';if(!S.extra.includes(v))S.extra.push(v);$('sAdd').value='';save();bars();scan()};
