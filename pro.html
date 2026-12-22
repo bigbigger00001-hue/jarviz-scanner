@@ -49,7 +49,7 @@ header{display:flex;align-items:center;gap:10px;padding:6px 0 10px;border-bottom
 .tf sup{font-size:10px;color:var(--gold);margin-left:2px}
 #ohlc{font-size:13px;color:var(--dim);min-height:20px;padding:0 2px}
 #stage{position:relative}
-canvas{display:block;width:100%;height:380px;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:clamp(240px,38vh,400px);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #axis{position:absolute;right:0;top:0;width:64px;height:calc(100% - 26px);touch-action:none;cursor:ns-resize}
 .ctl{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
 .cb{min-height:44px;min-width:40px;padding:0 9px;border-radius:10px;font-weight:700;font-size:15px;color:var(--dim);display:flex;align-items:center;gap:6px}
@@ -117,6 +117,13 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
 .ovs button i{width:12px;height:3px;border-radius:2px}.ovs button[aria-pressed=false]{opacity:.4}
 #toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;font-weight:700;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.45);white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 .bb{white-space:nowrap;font-size:16px;padding:0 10px}.bb.busy{opacity:.75}.bb:disabled{cursor:default}
+.tk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.tk>div{background:var(--soft);border-radius:10px;padding:6px 9px;font-weight:700;font-size:15px;overflow-wrap:anywhere}
+.tk span{display:block;font-size:11px;font-weight:600;color:var(--dim)}
+.tk .hd{grid-column:1/-1;display:flex;align-items:center;gap:8px;background:none;padding:0 2px}
+.tk .hd b{font-size:17px}.tk .hd .tag{margin-left:auto}.tk .s{background:var(--dnbg)}.tk .s span{color:var(--dn)}.tk .t{background:var(--upbg)}.tk .t span{color:var(--up)}
+.tk .e{background:rgba(255,195,92,.12)}.tk .e span{color:var(--gold)}
+.full .tk{flex:none}
 @media(min-width:760px){canvas{height:460px}}
 </style>
 </head>
@@ -149,6 +156,7 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
     <button class="cb" id="zin" data-ta="lessC" aria-label="Weniger Kerzen">+</button>
     <button class="cb" id="full" data-ta="fullL" aria-label="Vollbild"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
+  <div class="tk" id="tk"></div>
 </div>
 
 <div class="card" id="tsCard">
@@ -440,7 +448,17 @@ function render(){
   setup(r,s);stats(r);draw();
   if(!$('paneAsst').hidden&&r)fillAsst();
 }
+function ticket(r,s){const e=$('tk');if(!r){e.innerHTML='';return}const q=plan(r),px=r.p.C[r.p.n-1];
+  if(!q){e.innerHTML=`<div class="hd"><b class="dim">${L('Kein Setup','No setup')}</b></div>`;return}
+  const pc=v=>sg((v/q.en-1)*100,2)+' %',tag=$('sTag').textContent,tc=$('sTag').className,ic=q.d>0?'↗':'↘';
+  const now=q.live?`${L('Jetzt','Now')} <b class="${(px-q.en)*q.d>=0?'up':'dn'}">${sg((px-q.en)*q.d/q.rk,2)} R</b>`:`${L('bis Entry','to entry')} <b>${sg((q.en/px-1)*100,2)} %</b>`;
+  e.innerHTML=`<div class="hd"><b class="${q.d>0?'up':'dn'}">${ic} ${dir(q.d)}</b><span class="dim" style="font-size:14px">${now}</span><span class="${tc}">${tag}</span></div>`
+    +`<div class="${q.live?'':'e'}"><span>${q.live?'Entry':L('Entry geplant','Planned entry')}</span>${price(q.en)}</div>`
+    +`<div class="s"><span>${q.live&&q.sl!==q.sl0?L('SL nachgezogen','SL trailed'):'SL'} · ${pc(q.sl)}</span>${price(q.sl)}</div>`
+    +`<div><span>${L('Risiko je Einheit','Risk per unit')}</span>${price(q.rk)}</div>`
+    +[1,2,3].map(n=>`<div class="t"><span>TP${n} · ${pc(tpx(q,n))}</span>${price(tpx(q,n))}</div>`).join('')}
 function setup(r,s){
+  ticket(r,s);
   const o=r&&r.open,q=plan(r),mm=S.meth!=='bo';$('calc').hidden=!r||!q||(mm?!!q.late:!!s.late);dirs();
   $('meth').textContent=mName(S.meth)+(mm?L(' · Ausstieg bei 2 R oder SL',' · exit at 2 R or SL'):L(' · 20 Kerzen · Bitcoin-Filter',' · 20 candles · Bitcoin filter'));
   $('rulesMini').hidden=mm;
@@ -574,7 +592,7 @@ const left=()=>{const r=cur();if(!r)return'';const k=r.p.k;let t=Math.max(0,Math
 setInterval(()=>{if(document.hidden)return;$('clock').textContent=new Date(Date.now()+skew).toLocaleTimeString(LOC());if(cur())draw()},1000);
 
 /* ---- Chart ---- */
-const V={n:+S.zoom||80,off:0,ys:1,yo:0},PAD=9;let G=null,K=null,raf=0,hover=-1,hy=0,pinned=false;
+const V={n:+S.zoom||80,off:0,ys:1,yo:0},PAD=12;let G=null,K=null,raf=0,hover=-1,hy=0,pinned=false;
 function reset(){V.n=S.zoom;V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;draw()}
 function clamp(){const N=G?G.N:2000;V.n=Math.max(12,Math.min(500,N,V.n));V.off=Math.max(-V.n*.6,Math.min(N-8,V.off))}
 function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
@@ -590,7 +608,7 @@ function paint(){
   const right=N-1-V.off,a=Math.max(0,Math.floor(right+PAD-V.n)),z=Math.min(N-1,Math.ceil(right+PAD)),z0=z;
   let hi=-Infinity,lo=Infinity;for(let i=a;i<=z;i++){hi=Math.max(hi,k[i].h);lo=Math.min(lo,k[i].l)}
   if(!(hi>lo)){hi=k[N-1].h*1.01;lo=k[N-1].l*.99}
-  const q=plan(r),show=!!q&&(!q.live||z>=q.i);if(show)for(const v of[q.en,q.sl,tpx(q,1)]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
+  const q=plan(r),show=!!q&&!SW.on&&(q.live?z>=q.i:z>=N-1);  // Setup nur zeigen, wenn die aktuelle Kerze im Bild istif(show)for(const v of[q.en,q.sl,tpx(q,1)]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const mid=(hi+lo)/2,half=((hi-lo)*.55||mid*.01)*V.ys;hi=mid+half+V.yo*half;lo=mid-half+V.yo*half;
   const px=p.C[N-1],gut=Math.ceil(Math.max(...[hi,lo,px].map(v=>g.measureText(price(v)).width),46))+14;
   const W=w-gut,AX=24,H=h-AX-44,bw=W/V.n,X=i=>W-(right+PAD-i)*bw,Y=v=>(hi-v)/(hi-lo)*H;
@@ -662,6 +680,11 @@ function paint(){
   let vm=1e-12;for(let i=a;i<=z;i++)vm=Math.max(vm,k[i].v||0);
   g.globalAlpha=.4;for(let i=a;i<=z;i++){const b=k[i],vh=(b.v||0)/vm*38;g.fillStyle=b.c>=b.o?K.up:K.dn;g.fillRect(X(i)-cwd/2,h-AX-2-vh,cwd,vh)}g.globalAlpha=1;
   g.restore();
+  // Prüf-Linie während der Analyse
+  if(SW.on){const x=Math.min(W-2,X(Math.min(N-1,Math.round(right))));const gr=g.createLinearGradient(x-60,0,x,0);gr.addColorStop(0,'rgba(47,214,166,0)');gr.addColorStop(1,'rgba(47,214,166,.22)');
+    g.fillStyle=gr;g.fillRect(x-60,0,60,h-AX);g.strokeStyle=K.up;g.lineWidth=2;g.beginPath();g.moveTo(x,0);g.lineTo(x,h-AX);g.stroke();g.lineWidth=1;
+    const d=new Date(k[Math.min(N-1,Math.max(0,Math.round(right)))].t).toLocaleDateString(LOC(),{day:'2-digit',month:'2-digit'});g.font='bold 11px -apple-system,BlinkMacSystemFont,sans-serif';
+    const t=L('Prüfe ','Checking ')+d,tw=g.measureText(t).width+12,tx=Math.max(0,Math.min(W-tw,x-tw-6));g.fillStyle=K.up;g.fillRect(tx,6,tw,20);g.fillStyle=K.bg;g.fillText(t,tx+6,16);g.font='12px -apple-system,BlinkMacSystemFont,sans-serif'}
   // Preisetiketten
   for(const t of ty){g.fillStyle=t.c;g.fillRect(W+2,t.y-t.h/2,gut-2,t.h);g.fillStyle=t.f;g.fillText(price(t.v),W+7,t.y-(t.t?7:0));if(t.t)g.fillText(t.t,W+7,t.y+9);
     if(t.l)lab(t.l,W-6,Y(t.v)-8,t.c,'right',10)}
@@ -812,12 +835,21 @@ let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false
 const OV=[['e20','EMA 20','--e20'],['bos','BOS / CHoCH','--ink'],['ob','OB','--ob'],['fvg','FVG','--up'],['fib','Fibonacci','--gold']];
 function dirs(){$('dirRow').innerHTML=[['auto','Auto'],['long','Long'],['short','Short']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${S.dirSel===v}">${t}</button>`).join('')}
 $('dirRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.dirSel=b.dataset.v;save();render();if(!$('paneAsst').hidden)fillAsst()};
-$('openAn').onclick=()=>{const b=$('openAn'),lb=b.querySelector('span');if(b.disabled)return;b.disabled=true;b.classList.add('busy');lb.textContent=L('Analysiere …','Analyzing …');
-  setTimeout(()=>{V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;showTab('setup');render();
-    $('box').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+const SW={on:false,f:0};
+// Chart von älteren Kerzen bis zur aktuellen durchziehen; die Prüf-Linie läuft am rechten Rand mit
+function sweep(r){return new Promise(res=>{const N=r.p.n,from=Math.max(0,Math.min(N-V.n-1,260));
+  if(from<20||matchMedia('(prefers-reduced-motion:reduce)').matches)return res();
+  hover=-1;pinned=false;V.ys=1;V.yo=0;const dur=1600,t0=performance.now();SW.on=true;
+  const step=now=>{const f=Math.min(1,(now-t0)/dur),e=f<.5?4*f*f*f:1-Math.pow(-2*f+2,3)/2;V.off=from*(1-e);SW.f=f;draw();
+    if(f<1)requestAnimationFrame(step);else{SW.on=false;V.off=0;draw();res()}};requestAnimationFrame(step)})}
+$('openAn').onclick=async()=>{const b=$('openAn'),lb=b.querySelector('span');if(b.disabled)return;b.disabled=true;b.classList.add('busy');lb.textContent=L('Analysiere …','Analyzing …');
+  try{showTab('setup');$('box').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+    const t0=Date.now();await loadTf(C.tf,true);C.last=Date.now();   // frische Kerzen, damit das Setup auf dem neuesten Stand ist
+    const r0=cur();if(r0)await sweep(r0);else if(Date.now()-t0<500)await new Promise(x=>setTimeout(x,500));
+    V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;render();
     const r=cur(),q=plan(r);if(q)toast(`${name(C.sym)} ${tfl(C.tf)} · ${S.meth!=='bo'?mName(S.meth)+' · ':''}${dir(q.d)} · ${q.live?L('Setup aktiv','Setup active'):q.block?L('gesperrt (Bitcoin)','blocked (Bitcoin)'):q.counter?L('gegen den Trend','against the trend'):S.meth!=='bo'?L('Rücktest geplant','retest planned'):L('Ausbruch geplant','breakout planned')}`);
-    else toast(r?L(`${name(C.sym)} ${tfl(C.tf)} · ${mName(S.meth)} · kein Setup`,`${name(C.sym)} ${tfl(C.tf)} · ${mName(S.meth)} · no setup`):L('Noch keine Daten','No data yet'));
-    b.disabled=false;b.classList.remove('busy');lb.textContent=TX.analyse[S.lang==='en'?1:0]},650)};
+    else toast(r?L(`${name(C.sym)} ${tfl(C.tf)} · kein Setup`,`${name(C.sym)} ${tfl(C.tf)} · no setup`):L('Noch keine Daten','No data yet'))}
+  finally{SW.on=false;b.disabled=false;b.classList.remove('busy');lb.textContent=TX.analyse[S.lang==='en'?1:0]}};
 $('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(anText);ok=true}catch(e){}
   if(!ok){const t=document.createElement('textarea');t.value=anText;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.append(t);t.select();t.setSelectionRange(0,anText.length);try{ok=document.execCommand('copy')}catch(e){}t.remove()}
   $('copyMsg').textContent=ok?L('✓ Kopiert. Du kannst den Text jetzt einfügen, wo du willst.','✓ Copied. You can paste the text wherever you like.'):L('Kopieren war nicht möglich.','Copying was not possible.')};
