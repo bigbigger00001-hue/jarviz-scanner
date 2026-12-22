@@ -90,7 +90,7 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
   <div id="list"></div>
   <details><summary>Einstellungen</summary>
     <div class="two">
-      <label>Coins<select id="sCount"><option value="10">Große 10</option><option value="20">Große 20</option></select></label>
+      <label>Coins<select id="sCount"><option value="10">Große 10</option><option value="20">Große 20</option><option value="40">Große 40</option></select></label>
       <label>Max. offene Trades<select id="sMax"><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
       <label>Gebühr je Seite (%)<input id="sFee" type="number" inputmode="decimal" step="0.005" min="0" max="1"></label>
     </div>
@@ -101,7 +101,7 @@ details{margin-top:20px}summary{min-height:44px;font-weight:600;cursor:pointer;d
   <details><summary>So entstehen Signal und Winrate</summary>
     <p class="dim">Trend-Breakout: Long, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. Short spiegelbildlich. Stop 2 ATR unter dem Einstieg, danach zieht er 3 ATR hinter dem höchsten Hoch nach. Es gibt kein festes Ziel, Gewinner laufen, bis der Stop greift. Die Winrate liegt deshalb nur bei etwa 35 bis 45 %, aber die Gewinne sind deutlich größer als die Verluste. Im Test mit 20 großen Coins (Binance Perpetual, Januar 2024 bis November 2025, 0,055 % Gebühr je Seite) lag die Strategie auf 4h bei etwa +0,2 R je Trade, auf 1h bei etwa +0,05 bis +0,1 R. Auf 15m und darunter war sie nach Gebühren im Minus. Die Regeln wurden nur mit 2024 entwickelt, 2025 diente als unabhängige Prüfung. Etwa die Hälfte der Monate war trotzdem negativ.</p><br>
     <p class="dim">Die Winrate kommt aus einem Backtest derselben Regeln über bis zu 2000 Kerzen: Einstieg zur Eröffnung der nächsten Kerze, ein Trade gleichzeitig, Stop wird nur auf geschlossenen Kerzen nachgezogen. Trifft eine Kerze den SL, zählt der SL. Ø R enthält Gebühren, aber keine Slippage und kein Funding. „Geprüft“ heißt: mindestens 20 Trades und in der älteren wie in der neueren Hälfte nach Gebühren im Plus. Unter 20 Trades zeigt der Scanner keine Winrate an. „Zu spät“ heißt: Der Kurs ist schon mehr als 1 R vom Entry weggelaufen. Der Teil-TP bei 2 R ist nur eine Orientierung und nicht Teil des Backtests.</p><br>
-    <p class="dim">Gescannt werden 20 feste große Coins (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, LTC, TRX, DOT, BCH, NEAR, UNI, ATOM, ETC, APT, FIL, SUI). Eigene Coins kannst du in den Einstellungen hinzufügen, sie wurden aber nicht mit der Strategie getestet. Das Live-Protokoll speichert jedes Signal, das der Scanner bei geöffneter App als „Neu“ oder „Läuft“ sieht, nur auf diesem Gerät. Das Ergebnis wird beim nächsten Scan desselben Timeframes eingetragen. „Limit voll“ heißt: Es laufen schon so viele Trades, wie in den Einstellungen erlaubt. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>
+    <p class="dim">Gescannt werden 20 feste große Coins (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK, AVAX, LTC, TRX, DOT, BCH, NEAR, UNI, ATOM, ETC, APT, FIL, SUI). Mit „Große 40“ kommen XLM, HBAR, AAVE, ICP, ARB, OP, INJ, TIA, SEI, RENDER, VET, ALGO, STX, GRT, CRV, SAND, MANA, IMX, LDO und EGLD dazu. Diese 20 und eigene Coins aus den Einstellungen wurden nicht mit der Strategie getestet. Das Live-Protokoll speichert jedes Signal, das der Scanner bei geöffneter App als „Neu“ oder „Läuft“ sieht, nur auf diesem Gerät. Das Ergebnis wird beim nächsten Scan desselben Timeframes eingetragen. „Limit voll“ heißt: Es laufen schon so viele Trades, wie in den Einstellungen erlaubt. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>
   </details>
 </section>
 <section id="detail">
@@ -241,7 +241,8 @@ let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.getItem('jarviz2')||'{}'
 const save=()=>{try{localStorage.setItem('jarviz2',JSON.stringify(S))}catch(e){}};
 if(S.v!==5){S.v=5;S.tf=S.tf||'4h';S.max=S.max||3;S.count=20;delete S.mode;delete S.min;delete S.tp;save()}
 // Feste Liste großer Coins, wie im Test der Strategie
-const CORE=['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','LINK','AVAX','LTC','TRX','DOT','BCH','NEAR','UNI','ATOM','ETC','APT','FIL','SUI'].map(x=>x+'USDT');
+const CORE=['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','LINK','AVAX','LTC','TRX','DOT','BCH','NEAR','UNI','ATOM','ETC','APT','FIL','SUI',
+  'XLM','HBAR','AAVE','ICP','ARB','OP','INJ','TIA','SEI','RENDER','VET','ALGO','STX','GRT','CRV','SAND','MANA','IMX','LDO','EGLD'].map(x=>x+'USDT');
 const opt=()=>({fee:+S.fee});
 const tfOf=n=>TF.find(t=>t.n===n)||TF[2];
 const num=(x,d=1)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -275,7 +276,7 @@ async function scan(){
     });
     if(me!==run)return;
     last=Date.now();$('status').textContent=`${Data.label()}, Stand ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`;
-    const m=[];if(fail)m.push(`${fail} Coins konnten nicht geladen werden.`);if(miss.length)m.push(`Nicht gefunden: ${miss.map(name).join(', ')}.`);
+    const m=[];const gone=CORE.slice(0,+S.count).filter(c=>!all.some(q=>q.s===c));if(gone.length)m.push(`Bei dieser Börse nicht verfügbar: ${gone.map(name).join(', ')}.`);if(fail)m.push(`${fail} Coins konnten nicht geladen werden.`);if(miss.length)m.push(`Nicht gefunden: ${miss.map(name).join(', ')}.`);
     if(m.length){$('err').textContent=m.join(' ');$('err').hidden=false}
   }catch(e){if(me===run){$('status').textContent='Keine Live-Daten';
     $('err').textContent='Weder Bybit noch Binance antworten. Prüfe dein Internet. Wenn es nur auf dieser Seite passiert, blockiert der Hoster die Börsen-Abfragen.';$('err').hidden=false}}
