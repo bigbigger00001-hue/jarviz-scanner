@@ -137,8 +137,7 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
 
 <div class="card" id="box">
   <div style="display:flex;align-items:center;gap:4px"><div class="tfs" id="tfs" aria-label="Timeframe" style="flex:1;margin-bottom:0"></div>
-    <button class="ib" id="layers" data-ta="layersL" aria-label="Analyse-Ebenen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button></div>
-  <div class="ovs" id="ovRow" hidden></div>
+</div>
   <div style="display:flex;gap:8px"><p id="ohlc" style="flex:1"></p><span id="clock" class="dim" style="font-size:13px"></span></div>
   <div id="stage"><canvas id="chart" role="img" data-ta="chartL" aria-label="Kerzenchart mit Signalen"></canvas><div id="axis"></div></div>
   <div class="ctl">
@@ -158,7 +157,6 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
   <div id="paneSetup">
     <div class="sh"><h2 id="sDir">–</h2><span class="tag" id="sTag">…</span></div>
     <div class="seg" id="dirRow"></div>
-    <div class="row" id="mRow" style="margin:10px 0 0"></div>
     <p class="meth" id="meth"></p>
     <p class="meth" id="mStats"></p>
     <div class="lv" id="lv"></div>
@@ -359,6 +357,8 @@ const DEF={tf:'4h',sym:'BTCUSDT',fil:'ok',count:20,fee:.055,risk:20,zoom:80,src:
 let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.getItem('jarvizpro')||'{}')}}catch(e){}
 const save=()=>{try{localStorage.setItem('jarvizpro',JSON.stringify(S))}catch(e){}};
 if(!S.lang)S.lang=/^de/i.test(navigator.language||'')?'de':'en';
+// Methoden-Auswahl und Analyse-Ebenen sind ausgeblendet: nur der getestete Trend-Breakout
+S.meth='bo';S.an=false;
 const L=(de,en)=>S.lang==='en'?en:de,LOC=()=>S.lang==='en'?'en-US':'de-DE',tfl=n=>n==='1D'?L('1T','1D'):n;
 const TX={connecting:['Verbinde …','Connecting …'],autoSrc:['Automatisch','Automatic'],exchange:['Börse','Exchange'],settings:['Einstellungen','Settings'],
  pickCoin:['Coin wählen','Choose coin'],nowL:['Zum Live-Kurs','Go to live price'],now:['Jetzt','Now'],moreC:['Mehr Kerzen','More candles'],resetV:['Ansicht zurücksetzen','Reset view'],
@@ -441,7 +441,7 @@ function render(){
   if(!$('paneAsst').hidden&&r)fillAsst();
 }
 function setup(r,s){
-  const o=r&&r.open,q=plan(r),mm=S.meth!=='bo';$('calc').hidden=!r||!q||(mm?!!q.late:!!s.late);dirs();mrow();
+  const o=r&&r.open,q=plan(r),mm=S.meth!=='bo';$('calc').hidden=!r||!q||(mm?!!q.late:!!s.late);dirs();
   $('meth').textContent=mName(S.meth)+(mm?L(' · Ausstieg bei 2 R oder SL',' · exit at 2 R or SL'):L(' · 20 Kerzen · Bitcoin-Filter',' · 20 candles · Bitcoin filter'));
   $('rulesMini').hidden=mm;
   if(r&&mm){const M=mrun(r,S.meth),ok=M.n>=20;$('mStats').innerHTML=`${L('Backtest dieser Methode','Backtest of this method')} (${name(C.sym)}, ${tfl(C.tf)}): ${M.n} Trades${ok?` · WR ${num(M.wr,0)} % · Ø <b class="${M.avg>0?'up':'dn'}">${sg(M.avg,2)} R</b>`:` · ${L('zu wenig Trades','too few trades')}`} · Breakout: Ø <b class="${r.avg>0?'up':'dn'}">${r.n?sg(r.avg,2):'–'} R</b>`}
@@ -810,16 +810,10 @@ $('tabSetup').onclick=()=>showTab('setup');$('tabAsst').onclick=()=>showTab('ass
 $('openAsst').onclick=()=>{showTab('asst');$('tsCard').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})};
 let toastT=0;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2800)}
 const OV=[['e20','EMA 20','--e20'],['bos','BOS / CHoCH','--ink'],['ob','OB','--ob'],['fvg','FVG','--up'],['fib','Fibonacci','--gold']];
-function ovs(){$('ovRow').hidden=!S.an;$('layers').setAttribute('aria-pressed',String(!!S.an));
-  $('ovRow').innerHTML=OV.map(([k,t,c])=>`<button data-v="${k}" aria-pressed="${!!S.ov[k]}"><i style="background:var(${c})"></i>${t}</button>`).join('')}
-$('ovRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.ov={...S.ov,[b.dataset.v]:S.ov[b.dataset.v]?0:1};save();ovs();draw()};
-$('layers').onclick=()=>{S.an=!S.an;save();ovs();draw()};
-function mrow(){$('mRow').innerHTML=['bo','fib','fvg','ob','bos'].map(m=>`<button class="chip" data-v="${m}" aria-pressed="${S.meth===m}">${mName(m)}</button>`).join('')}
-$('mRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.meth=b.dataset.v;const ly=MLAYER[S.meth];if(ly){S.an=true;S.ov={...S.ov,[ly]:1}}save();ovs();render();if(!$('paneAsst').hidden)fillAsst()};
 function dirs(){$('dirRow').innerHTML=[['auto','Auto'],['long','Long'],['short','Short']].map(([v,t])=>`<button data-v="${v}" aria-pressed="${S.dirSel===v}">${t}</button>`).join('')}
 $('dirRow').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.dirSel=b.dataset.v;save();render();if(!$('paneAsst').hidden)fillAsst()};
 $('openAn').onclick=()=>{const b=$('openAn'),lb=b.querySelector('span');if(b.disabled)return;b.disabled=true;b.classList.add('busy');lb.textContent=L('Analysiere …','Analyzing …');
-  setTimeout(()=>{S.an=true;save();ovs();V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;showTab('setup');render();
+  setTimeout(()=>{V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;showTab('setup');render();
     $('box').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
     const r=cur(),q=plan(r);if(q)toast(`${name(C.sym)} ${tfl(C.tf)} · ${S.meth!=='bo'?mName(S.meth)+' · ':''}${dir(q.d)} · ${q.live?L('Setup aktiv','Setup active'):q.block?L('gesperrt (Bitcoin)','blocked (Bitcoin)'):q.counter?L('gegen den Trend','against the trend'):S.meth!=='bo'?L('Rücktest geplant','retest planned'):L('Ausbruch geplant','breakout planned')}`);
     else toast(r?L(`${name(C.sym)} ${tfl(C.tf)} · ${mName(S.meth)} · kein Setup`,`${name(C.sym)} ${tfl(C.tf)} · ${mName(S.meth)} · no setup`):L('Noch keine Daten','No data yet'));
@@ -833,7 +827,7 @@ $('openScan').onclick=()=>{$('scanS').hidden=false;if(!rows.length||Date.now()-l
 $('pick').onclick=()=>{$('scanS').hidden=false;$('q').focus();if(!rows.length)scan()};
 $('menu').onclick=()=>{$('setS').hidden=false};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))s.hidden=true}));
-function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();tabs();render();list();ovs();if(!$('paneAsst').hidden)fillAsst()})}
+function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
 $('sCount').value=S.count;$('sCount').onchange=()=>{S.count=+$('sCount').value;save();rows=[];scan()};
 $('sFee').value=S.fee;$('sFee').onchange=()=>{const v=parseFloat($('sFee').value);if(!(v>=0&&v<=1)){$('sFee').value=S.fee;return}S.fee=v;save();openCoin(C.sym);if(rows.length)scan()};
 $('risk').value=S.risk;$('risk').oninput=()=>{S.risk=$('risk').value;save();size()};
@@ -844,7 +838,7 @@ setInterval(()=>{if(document.hidden)return;const now=Date.now();
   if(!C.load&&now-C.last>60000){C.last=now;loadTf(C.tf,false)}
   if(!busy&&!$('scanS').hidden&&now-lastScan>60000)scan()},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)unlive();else{golive();C.last=0}});
-applyLang();langRow();fil();ovs();tabs();render();
+applyLang();langRow();fil();tabs();render();
 scan().then(()=>openCoin(C.sym));
 }
 </script>
