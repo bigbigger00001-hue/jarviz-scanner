@@ -208,7 +208,7 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
 <div class="sheet" id="setS" hidden><div>
   <div class="shead"><h2 data-t="settings">Einstellungen</h2><button class="ib" data-close data-ta="close" aria-label="Schließen">✕</button></div>
   <p style="margin-top:4px;font-weight:700" data-t="lang">Sprache</p><div class="row" id="langRow"></div>
-  <label><span data-t="coinsScan">Coins im Scanner</span><select class="in" id="sCount"><option value="10">Top 10</option><option value="20">Top 20</option><option value="40">Top 40</option></select></label>
+  <label><span data-t="coinsScan">Coins im Scanner</span><select class="in" id="sCount"><option value="core" data-t="coreOpt">Top-Coins (20, getestet)</option><option value="10" data-t="vol10">Top 10 nach Volumen</option><option value="20" data-t="vol20">Top 20 nach Volumen</option><option value="40" data-t="vol40">Top 40 nach Volumen</option></select></label>
   <label><span data-t="feeL">Gebühr je Seite (%)</span><input id="sFee" type="number" inputmode="decimal" step="0.005" min="0" max="1"></label>
   <details open><summary data-t="stratT">Die Strategie</summary><div data-th="stratB"></div></details>
   <details><summary data-t="chartT">Chart bedienen</summary><div data-th="chartB"></div></details>
@@ -367,13 +367,16 @@ const save=()=>{try{localStorage.setItem('jarvizpro',JSON.stringify(S))}catch(e)
 if(!S.lang)S.lang=/^de/i.test(navigator.language||'')?'de':'en';
 // Methoden-Auswahl und Analyse-Ebenen sind ausgeblendet: nur der getestete Trend-Breakout
 S.meth='bo';S.an=false;
+// Einmal auf die großen Top-Coins umstellen (mit diesen 20 wurde die Strategie getestet)
+if(!S.cv){S.cv=1;S.count='core';save()}
+const CORE=['BTC','ETH','SOL','XRP','BNB','DOGE','ADA','TRX','LINK','AVAX','SUI','LTC','BCH','DOT','NEAR','APT','ARB','OP','UNI','AAVE'].map(x=>x+'USDT');
 const L=(de,en)=>S.lang==='en'?en:de,LOC=()=>S.lang==='en'?'en-US':'de-DE',tfl=n=>n==='1D'?L('1T','1D'):n;
 const TX={connecting:['Verbinde …','Connecting …'],autoSrc:['Automatisch','Automatic'],exchange:['Börse','Exchange'],settings:['Einstellungen','Settings'],
  pickCoin:['Coin wählen','Choose coin'],nowL:['Zum Live-Kurs','Go to live price'],now:['Jetzt','Now'],moreC:['Mehr Kerzen','More candles'],resetV:['Ansicht zurücksetzen','Reset view'],
  lessC:['Weniger Kerzen','Fewer candles'],fullL:['Vollbild','Full screen'],chartL:['Kerzenchart mit Signalen','Candlestick chart with signals'],maxLoss:['Maximaler Verlust in USDT','Maximum loss in USDT'],
  btNote:['Gleiche Regeln über bis zu 2000 Kerzen, nach Gebühren. Im Chart: ▲▼ Einstieg, ● Ausstieg, grün Gewinn, rot Verlust.','Same rules over up to 2000 candles, after fees. On the chart: ▲▼ entry, ● exit, green win, red loss.'],
  analyse:['Chart analysieren','Analyze chart'],scan:['Scannen','Scan'],close:['Schließen','Close'],search:['Coin suchen, z. B. SOL','Search coin, e.g. SOL'],searchL:['Coin suchen','Search coin'],
- starting:['Startet …','Starting …'],anTitle:['Analyse','Analysis'],copy:['Kopieren','Copy'],lang:['Sprache','Language'],coinsScan:['Coins im Scanner','Coins in scanner'],feeL:['Gebühr je Seite (%)','Fee per side (%)'],
+ starting:['Startet …','Starting …'],anTitle:['Analyse','Analysis'],copy:['Kopieren','Copy'],lang:['Sprache','Language'],coinsScan:['Coins im Scanner','Coins in scanner'],coreOpt:['Top-Coins (20, getestet)','Top coins (20, tested)'],vol10:['Top 10 nach Volumen','Top 10 by volume'],vol20:['Top 20 nach Volumen','Top 20 by volume'],vol40:['Top 40 nach Volumen','Top 40 by volume'],feeL:['Gebühr je Seite (%)','Fee per side (%)'],
  stratT:['Die Strategie','The strategy'],tabSetup:['Trade-Setup','Trade setup'],tabAsst:['Assistent','Assistant'],layersL:['Analyse-Ebenen','Analysis layers'],
  meth:['Trend-Breakout · 20 Kerzen · Bitcoin-Filter','Trend breakout · 20 candles · Bitcoin filter'],chartT:['Chart bedienen','Using the chart'],
  stratB:[`<p><b>Long</b>, wenn eine Kerze über dem Hoch der letzten 20 Kerzen schließt und EMA 50 wie Kurs über der EMA 200 liegen. <b>Short</b> spiegelbildlich. Ein Docht reicht nicht. Einstieg ist die Eröffnung der nächsten Kerze.</p><p><b>Bitcoin-Filter:</b> Kein neuer Trade, wenn Bitcoin in den letzten 7 Tagen schon mehr als 5 % in dieselbe Richtung gelaufen ist. Ausbrüche, die nur vom ganzen Markt getragen werden, scheitern oft.</p><p><b>Stop</b> 2 ATR vom Einstieg (das ist 1 R). Sobald der Trade 1 R im Plus war, wird der Stop nach jedem Kerzenschluss 3 ATR hinter das höchste Hoch der letzten 22 Kerzen gezogen. Er wird nie gelockert. Kein festes Ziel: TP1, TP2 und TP3 (1, 2 und 3 R) sind nur Orientierung.</p><p><b>Deine Regeln:</b> 4h, Coin „geprüft“, Signal „Neu“, nicht „zu spät“ (mehr als 1 R gelaufen), höchstens 1 % Risiko je Trade.</p><p><b>Getestet</b> mit 20 Coins (Binance Perpetual, Jan. 2024 bis Nov. 2025, 0,055 % Gebühr): auf 4h mit Bitcoin-Filter etwa +0,35 R je Trade (2024) und +0,38 R (2025), ohne Filter etwa +0,2 R. Auf 1h knapp im Plus, auf 15m und darunter im Minus. Rücklauf-Einstiege, feste Ziele, RSI- und Bollinger-Strategien waren im selben Test schwächer. Vergangene Ergebnisse garantieren nichts. Keine Anlageberatung.</p>`,
@@ -756,7 +759,7 @@ async function scan(){
   const me=++scanRun;busy=true;lastScan=Date.now();$('rescan').disabled=true;$('status').textContent=L('Lade Coins …','Loading coins …');const tf=tfOf(S.tf);let fail=0;
   try{const all=await Data.tickers();if(me!==scanRun)return;allT=all;if(!C.x){C.x=all.find(t=>t.s===C.sym)||null;render()}
     $('qList').innerHTML=all.map(x=>`<option value="${name(x.s)}">`).join('');
-    await btc();if(me!==scanRun)return;const next=all.slice(0,+S.count).map(x=>({...x,r:undefined}));let done=0;
+    await btc();if(me!==scanRun)return;const next=(S.count==='core'?CORE.map(c=>all.find(x=>x.s===c)).filter(Boolean):all.slice(0,+S.count)).map(x=>({...x,r:undefined}));let done=0;
     await pool(next,5,async x=>{try{x.r=Engine.run(await Data.klines(x.s,tf),opt(S.tf))}catch(e){x.r=null;x.err=true;fail++}
       if(me!==scanRun)return;done++;$('status').textContent=L(`Scanne ${done} von ${next.length} …`,`Scanning ${done} of ${next.length} …`);if(done===next.length||done%5===0){rows=next.filter(q=>q.r!==undefined);list()}});
     if(me!==scanRun)return;rows=next;list();
@@ -860,7 +863,7 @@ $('pick').onclick=()=>{$('scanS').hidden=false;$('q').focus();if(!rows.length)sc
 $('menu').onclick=()=>{$('setS').hidden=false};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))s.hidden=true}));
 function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
-$('sCount').value=S.count;$('sCount').onchange=()=>{S.count=+$('sCount').value;save();rows=[];scan()};
+$('sCount').value=String(S.count);$('sCount').onchange=()=>{const v=$('sCount').value;S.count=v==='core'?'core':+v;save();rows=[];scan()};
 $('sFee').value=S.fee;$('sFee').onchange=()=>{const v=parseFloat($('sFee').value);if(!(v>=0&&v<=1)){$('sFee').value=S.fee;return}S.fee=v;save();openCoin(C.sym);if(rows.length)scan()};
 $('risk').value=S.risk;$('risk').oninput=()=>{S.risk=$('risk').value;save();size()};
 $('src').value=S.src;$('src').onchange=()=>{S.src=$('src').value;save();Data.setForce(S.src);allT=[];rows=[];status(0,L('Verbinde …','Connecting …'));scan().then(()=>openCoin(C.sym))};
