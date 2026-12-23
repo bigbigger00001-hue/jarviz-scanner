@@ -449,13 +449,13 @@ function render(){
   if(x){$('cChg').textContent=sg(x.ch,2)+' %';$('cChg').className='chg '+(x.ch>=0?'L':'S')}else{$('cChg').textContent='';$('cChg').className='chg'}
   document.title=(px!=null?price(px)+' · ':'')+name(C.sym)+' · Master Pro';
   const qq=plan(r),q0=qq&&!qq.live?qq:null,mm=S.meth!=='bo';
-  let tg=r===undefined?L('Lädt …','Loading …'):!r?s.t:!qq?L('Kein Setup','No setup'):q0?L('Geplant: ','Planned: ')+dir(q0.d)+(q0.weak?' ?':'')+(q0.block?' ⏸':''):mm?(qq.late?L('Zu spät: ','Too late: '):qq.i===r.p.n-1?L('Neu: ','New: '):L('Läuft: ','Running: '))+dir(qq.d):s.t;
+  let tg=r===undefined?L('Lädt …','Loading …'):!r?s.t:!qq?L('Kein Signal','No signal'):q0?L('Geplant: ','Planned: ')+dir(q0.d)+(q0.weak?' ?':'')+(q0.block?' ⏸':''):mm?(qq.late?L('Zu spät: ','Too late: '):qq.i===r.p.n-1?L('Neu: ','New: '):L('Läuft: ','Running: '))+dir(qq.d):s.t;
   $('sTag').className='tag '+(!r||!qq?'':q0?'P':mm?(qq.late?'':cls(qq.d)):s.c||'');$('sTag').textContent=tg;
   setup(r,s);stats(r);draw();
   if(!$('paneAsst').hidden&&r)fillAsst();
 }
 function ticket(r,s){const e=$('tk');if(!r){e.innerHTML='';return}const q=plan(r),px=r.p.C[r.p.n-1];
-  if(!q){e.innerHTML=`<div class="hd"><b class="dim">${L('Kein Setup','No setup')}</b></div>`;return}
+  if(!q){e.innerHTML=`<div class="hd"><b class="dim">${L('Kein Signal · abwarten','No signal · wait')}</b></div>`;return}
   const pc=v=>sg((v/q.en-1)*100,2)+' %',tag=$('sTag').textContent,tc=$('sTag').className,ic=q.d>0?'↗':'↘';
   const now=q.live?`${L('Jetzt','Now')} <b class="${(px-q.en)*q.d>=0?'up':'dn'}">${sg((px-q.en)*q.d/q.rk,2)} R</b>`:`${L('bis Entry','to entry')} <b>${sg((q.en/px-1)*100,2)} %</b>`;
   e.innerHTML=`<div class="hd"><b class="${q.d>0?'up':'dn'}">${ic} ${dir(q.d)}</b><span class="dim" style="font-size:14px">${now}</span><span class="${tc}">${tag}</span></div>`
@@ -474,7 +474,8 @@ function setup(r,s){
   $('rulesMini').innerHTML=r?rulesOf(r).map(x=>`<li class="${x[1]?'ok':''}">${x[1]?'✓':'–'} ${x[0]}</li>`).join(''):'';
   if(!r){$('lv').innerHTML='';$('sText').textContent=r===null?L('Für diesen Timeframe gibt es zu wenige Kerzen oder keine Daten.','Not enough candles or no data for this timeframe.'):L('Kerzen werden geladen …','Loading candles …');return}
   const px=r.p.C[r.p.n-1];
-  if(!q){$('lv').innerHTML='';$('sText').textContent=mm?L(`Gerade kein ${mName(S.meth)}-Setup${mrun(r,S.meth).trend?'':' (Trend neutral)'}. Wähle eine andere Methode oder warte.`,`No ${mName(S.meth)} setup right now${mrun(r,S.meth).trend?'':' (trend neutral)'}. Choose another method or wait.`):L('Kein Setup in diese Richtung.','No setup in this direction.');return}
+  if(!q){$('lv').innerHTML='';$('sText').textContent=mm?L(`Gerade kein ${mName(S.meth)}-Setup${mrun(r,S.meth).trend?'':' (Trend neutral)'}. Wähle eine andere Methode oder warte.`,`No ${mName(S.meth)} setup right now${mrun(r,S.meth).trend?'':' (trend neutral)'}. Choose another method or wait.`):(()=>{const m=marks(r),tfn=tfl(C.tf),o2=r.open;if(o2)return L(`Kein Signal in diese Richtung. Gerade läuft ein ${dir(o2.d)}.`,`No signal in this direction. A ${dir(o2.d)} is running.`);
+      return L(`Kein Signal, abwarten. Ein Setup erscheint erst, wenn eine ${tfn}-Kerze über ${price(m.hi)} oder unter ${price(m.lo)} schließt und Trend oder ⚡ Momentum passen.`,`No signal, wait. A setup only appears once a ${tfn} candle closes above ${price(m.hi)} or below ${price(m.lo)} with trend or ⚡ momentum.`)})();return}
   if(q.live&&mm){const age=r.p.n-1-q.i,cr=(px-q.en)*q.d/q.rk;
     $('lv').innerHTML=`<div><span>Entry</span>${price(q.en)}</div><div class="s"><span>SL ${sg((q.sl/q.en-1)*100,2)} %</span>${price(q.sl)}</div><div><span>${L('Jetzt','Now')}</span>${sg(cr,2)} R</div>`+[1,2,3].map(n=>`<div class="t"><span>TP${n} · ${n} R</span>${price(tpx(q,n))}</div>`).join('');
     $('sText').textContent=L(`${mName(S.meth)}: ${dir(q.d)} läuft seit ${age} ${age===1?'Kerze':'Kerzen'}. Diese Methode steigt bei 2 R (TP2) oder am SL aus.`,`${mName(S.meth)}: ${dir(q.d)} running for ${age} ${age===1?'candle':'candles'}. This method exits at 2 R (TP2) or at the SL.`)+(q.late?L(' Zu spät für einen neuen Einstieg.',' Too late for a new entry.'):'');size();return}
@@ -558,7 +559,9 @@ function mplan(r){const M=mrun(r,S.meth),want=S.dirSel==='long'?1:S.dirSel==='sh
   const z=M.pend;if(!z||(want&&want!==z.d))return null;const rk=Math.abs(z.en-z.sl);
   return{d:z.d,en:z.en,sl:z.sl,sl0:z.sl,rk,cost:z.en*2*S.fee/100/rk,i:n-1,live:false,m:S.meth}}
 // Setup: das offene Signal oder ein geplanter Ausbruch in Trendrichtung
-function plan(r){if(!r)return null;if(S.meth&&S.meth!=='bo')return mplan(r);const o=r.open,want=S.dirSel==='long'?1:S.dirSel==='short'?-1:0;
+// Setup nur bei echtem Signal (Neu, Läuft oder Zu spät); kein geplantes Setup im Chart
+function plan(r){const q=pend(r);return q&&q.live?q:null}
+function pend(r){if(!r)return null;if(S.meth&&S.meth!=='bo')return mplan(r);const o=r.open,want=S.dirSel==='long'?1:S.dirSel==='short'?-1:0;
   if(o&&(!want||want===o.d))return{d:o.d,en:o.en,sl:o.sl,sl0:o.sl0,rk:o.rk,cost:o.cost,i:o.i,live:true};
   const p=r.p,n=p.n,m=marks(r),A=p.atr[n-2]||p.atr[n-1],d=want||m.trend||(p.e50[n-1]>=p.e200[n-1]?1:-1),en=d>0?m.hi:m.lo,rk=TREND.slAtr*A;
   const bm=btcMom(Date.now());return{d,en,sl:en-d*rk,sl0:en-d*rk,rk,cost:en*2*S.fee/100/rk,i:n-1,live:false,weak:m.trend!==d,counter:!!m.trend&&m.trend!==d,bm,block:bm!=null&&bm*d>BTCMAX}}
@@ -812,7 +815,7 @@ function analyse(){
   const now=new Date().toLocaleString(LOC()),slL=o&&o.sl!==o.sl0?L('SL nachgezogen','SL trailed'):'SL';
   let html=`<p class="dim">${name(C.sym)}/USDT · ${tfn} · ${Data.label()} · ${now}</p>`;
   html+=`<p class="dim">${L('Methode','Method')}: <b style="color:var(--ink)">${mName(S.meth)}</b></p>`;
-  if(!pl)html+=`<div class="verdict">${L('Gerade kein Setup für diese Methode und Richtung.','No setup for this method and direction right now.')}</div>`;
+  if(!pl)html+=`<div class="verdict">${L('Kein Signal: abwarten. Ein Setup erscheint erst bei einem echten Signal.','No signal: wait. A setup only appears with a real signal.')}</div>`;
   else if(mm)html+=`<div class="verdict ${pl.live?cls(pl.d):'P'}">${pl.live?L(`Setup aktiv: ${dir(pl.d)} (${mName(S.meth)}).`,`Setup active: ${dir(pl.d)} (${mName(S.meth)}).`):L(`Setup geplant: ${dir(pl.d)} bei Rücktest von ${price(pl.en)}.`,`Setup planned: ${dir(pl.d)} on a retest of ${price(pl.en)}.`)}</div>`;
   else html+=`<div class="verdict ${pl.live?(okAll?'L':'P'):'P'}">${pl.live?(okAll?L(`Setup aktiv: ${dir(pl.d)}. Alle Regeln erfüllt.`,`Setup active: ${dir(pl.d)}. All rules met.`):L(`Setup aktiv: ${dir(pl.d)}. ${hits} von 4 Regeln erfüllt.`,`Setup active: ${dir(pl.d)}. ${hits} of 4 rules met.`))
     :L(`Setup geplant: ${dir(pl.d)}, sobald eine ${tfn}-Kerze ${upw} ${price(pl.en)} schließt.${pl.weak?' Trend unbestätigt.':''}${pl.block?` Bitcoin-Filter: gerade gesperrt (BTC ${sg(pl.bm*100,1)} % in 7 Tagen).`:''}`,`Setup planned: ${dir(pl.d)} once a ${tfn} candle closes ${upw} ${price(pl.en)}.${pl.weak?' Trend unconfirmed.':''}${pl.block?` Bitcoin filter: blocked right now (BTC ${sg(pl.bm*100,1)} % in 7 days).`:''}`)}</div>`;
@@ -860,7 +863,7 @@ $('openAn').onclick=async()=>{const b=$('openAn'),lb=b.querySelector('span');if(
     const r0=cur();if(r0)await sweep(r0);else if(Date.now()-t0<500)await new Promise(x=>setTimeout(x,500));
     V.off=0;V.ys=1;V.yo=0;hover=-1;pinned=false;render();
     const r=cur(),q=plan(r),sc=r&&r.open&&q&&q.live?r.open.sc||{}:{};if(q)toast(`${name(C.sym)} ${tfl(C.tf)} · ${S.meth!=='bo'?mName(S.meth)+' · ':''}${dir(q.d)} · ${q.live?L('Setup aktiv','Setup active')+(sc.strong?' ⚡':sc.counter?' ⇄':''):q.block?L('gesperrt (Bitcoin)','blocked (Bitcoin)'):q.counter?L('gegen den Trend','against the trend'):S.meth!=='bo'?L('Rücktest geplant','retest planned'):L('Ausbruch geplant','breakout planned')}`);
-    else toast(r?L(`${name(C.sym)} ${tfl(C.tf)} · kein Setup`,`${name(C.sym)} ${tfl(C.tf)} · no setup`):L('Noch keine Daten','No data yet'))}
+    else toast(r?L(`${name(C.sym)} ${tfl(C.tf)} · kein Signal, abwarten`,`${name(C.sym)} ${tfl(C.tf)} · no signal, wait`):L('Noch keine Daten','No data yet'))}
   finally{SW.on=false;b.disabled=false;b.classList.remove('busy');lb.textContent=TX.analyse[S.lang==='en'?1:0]}};
 $('copy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(anText);ok=true}catch(e){}
   if(!ok){const t=document.createElement('textarea');t.value=anText;t.setAttribute('readonly','');t.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.append(t);t.select();t.setSelectionRange(0,anText.length);try{ok=document.execCommand('copy')}catch(e){}t.remove()}
