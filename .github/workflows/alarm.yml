@@ -1,0 +1,115 @@
+name: Signal-Alarm
+
+on:
+  schedule:
+    - cron: '4 */4 * * *'
+    - cron: '34 */4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signal-alarm
+
+jobs:
+  alarm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signale suchen und Push senden
+        env:
+          TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          cat > "$RUNNER_TEMP/alarm.js" <<'JS'
+          // Gleiche Engine wie die App: wird direkt aus pro.html gelesen
+          const fs = require('fs');
+          const TOPIC = (process.env.TOPIC || '').trim(), TEST = process.env.TEST === 'true';
+          const APP = 'https://bigbigger00001-hue.github.io/jarviz-scanner/pro.html';
+          // Coins für 🧪 Test-Signal und 🔄 Umkehr-Hinweis, hier änderbar
+          const WATCH = ['BTC', 'ETH', 'XRP', 'SOL'];
+          // Am 24.12.2026 auf Bybit geprüft; Binance kann das leicht anders sehen
+          const BYBIT_OK = ['SOL', 'ZEC', 'HYPE', 'ATOM', 'WLD', 'SEI'];
+          const H4 = 144e5, now = Date.now(), k0 = Math.floor(now / H4) * H4;
+          const wait = ms => new Promise(r => setTimeout(r, ms));
+          if (!/^[A-Za-z0-9_-]{10,64}$/.test(TOPIC)) { console.error('Das Secret NTFY_TOPIC fehlt oder ist falsch.'); process.exit(1); }
+
+          const html = fs.readFileSync('pro.html', 'utf8');
+          const a = html.indexOf('const Engine=(()=>{'), b = html.indexOf('/* ===== Daten', a);
+          const core = html.match(/^const CORE=.*$/m), alts = html.match(/^const ALTS=.*$/m);
+          if (a < 0 || b < 0 || !core || !alts) { console.error('pro.html passt nicht zum Alarm.'); process.exit(1); }
+          const { Engine, Extra } = new Function(html.slice(a, b) + ';return{Engine,Extra}')();
+          const COINS = new Function(core[0] + '\n' + alts[0] + '\nreturn ALTS')();
+
+          async function get(u) {
+            for (let i = 0; i < 3; i++) {
+              try { const r = await fetch(u, { signal: AbortSignal.timeout(15000) }); if (r.status === 400) return null; if (r.ok) return await r.json(); } catch (e) {}
+              await wait(2000);
+            }
+            throw Error('keine Antwort');
+          }
+          async function klines(sym) {
+            const m = sym.startsWith('1000') ? 1000 : 1, s = m > 1 ? sym.slice(4) : sym;
+            const u = `https://data-api.binance.vision/api/v3/klines?symbol=${s}&interval=4h&limit=1000`;
+            const f = x => ({ t: +x[0], o: x[1] * m, h: x[2] * m, l: x[3] * m, c: x[4] * m, v: x[5] / m });
+            const p = await get(u); if (!p) return null;
+            const k = p.map(f); if (k.length < 1000) return k;
+            const q = await get(u + '&endTime=' + (k[0].t - 1));
+            return (q || []).map(f).concat(k);
+          }
+          const price = x => x.toLocaleString('de-DE', { maximumSignificantDigits: 5 });
+          async function push(m) {
+            const r = await fetch('https://ntfy.sh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: TOPIC, ...m }), signal: AbortSignal.timeout(15000) });
+            if (!r.ok) throw Error('ntfy antwortet mit ' + r.status);
+          }
+          // Schon gesendete Nachrichten dieser Kerze, damit nichts doppelt kommt
+          async function sent() {
+            const r = await fetch(`https://ntfy.sh/${TOPIC}/json?poll=1&since=${Math.floor(k0 / 1000)}`, { signal: AbortSignal.timeout(15000) });
+            if (!r.ok) return new Set();
+            return new Set((await r.text()).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l).title } catch (e) { return '' } }));
+          }
+
+          (async () => {
+            const B = await klines('BTCUSDT');
+            if (!B || B[B.length - 1].t < k0) throw Error('Bitcoin-Kerzen sind nicht aktuell.');
+            const btcF = close => { let j = B.length - 1; while (j >= 0 && B[j].t + H4 > close) j--; return j >= 42 ? B[j].c / B[j - 42].c - 1 : null };
+            const opt = { min: 0, tp: 0, bo: 20, slAtr: 2, trail: 3, trailAt: 0, maxAtr: 9, mom: 1.5, fee: .055, btcMax: .05, tfms: H4, btcF };
+            let checked = 0; const skip = [], hits = [], more = [];
+            for (const s of COINS) {
+              const c = s.replace('USDT', '');
+              try {
+                const k = await klines(s);
+                if (!k || k[k.length - 1].t < k0) { skip.push(c); continue }
+                const r = Engine.run(k, opt); if (!r) { skip.push(c); continue }
+                checked++;
+                const o = r.open, px = k[k.length - 1].c;
+                if (WATCH.includes(c)) {
+                  const x = Extra.run(r.p, 'ema', .055).open, h = Extra.hint(r.p, 1);
+                  if (x && x.i === r.p.n - 1 && (px - x.en) * x.d <= x.rk) more.push({ title: `🧪 ${c} ${x.d > 0 ? 'Long' : 'Short'}: Test-Signal 4h`, priority: 4, click: `${APP}?coin=${s}`,
+                    message: `Nur beobachten, kein echtes Geld.\nEntry ca. ${price(x.en)}, SL ca. ${price(x.sl)}\nBinance-Kurse: in der App gegenprüfen.` });
+                  if (h) more.push({ title: `🔄 ${c}: ${h.d > 0 ? 'Boden' : 'Hoch'} möglich (4h)`, priority: 3, click: `${APP}?coin=${s}`,
+                    message: `Kein Kaufsignal. Docht bis ${price(h.tip)}, Schluss wieder ${h.d > 0 ? 'über' : 'unter'} ${price(h.lv)}. Schau dir den Chart an.` });
+                }
+                if (!o || o.i !== r.p.n - 1 || (px - o.en) * o.d > o.rk || !(r.ok || BYBIT_OK.includes(c))) continue;
+                hits.push({ s, c, o, r });
+              } catch (e) { skip.push(c) }
+            }
+            const bm = btcF(now) * 100, uhr = new Date(k0).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+            console.log(`${checked} Coins geprüft, ${hits.length} Signale, ${more.length} Hinweise, ohne Daten: ${skip.join(', ') || 'keine'}`);
+            if (!checked) throw Error('Keine Coins geladen.');
+            const old = await sent();
+            for (const { s, c, o, r } of hits) {
+              const L = o.d > 0, title = `${c} ${L ? 'LONG' : 'SHORT'}: neues 4h-Signal`;
+              if (old.has(title)) continue;
+              const art = o.sc.strong ? '⚡ stark' : o.sc.counter ? '⇄ gegen den Trend' : 'mit dem Trend';
+              await push({ title, priority: 5, tags: [L ? 'green_circle' : 'red_circle'], click: `${APP}?coin=${s}`,
+                message: `Kerze ${uhr} Uhr, ${art}\nEntry ca. ${price(o.en)}, SL ca. ${price(o.sl)}\nBacktest Ø ${r.avg.toFixed(2).replace('.', ',')} R (${r.n} Trades)\nBinance-Kurse: Antippen und in der App mit Bybit gegenprüfen.` });
+            }
+            for (const m of more) if (!old.has(m.title)) await push(m);
+            if (TEST) await push({ title: 'Test: Alarm funktioniert', priority: 5, tags: ['white_check_mark'], click: APP,
+              message: `${checked} Coins geprüft, ${hits.length} neue Signale. BTC ${bm > 0 ? '+' : ''}${bm.toFixed(1).replace('.', ',')} % in 7 Tagen.` });
+          })().catch(e => { console.error('Fehler: ' + e.message); process.exit(1) });
+          JS
+          node "$RUNNER_TEMP/alarm.js"
