@@ -124,6 +124,9 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
 .tk .hd b{font-size:17px}.tk .hd .tag{margin-left:auto}.tk .s{background:var(--dnbg)}.tk .s span{color:var(--dn)}.tk .t{background:var(--upbg)}.tk .t span{color:var(--up)}
 .tk .e{background:rgba(255,195,92,.12)}.tk .e span{color:var(--gold)}
 .tk .nt{grid-column:1/-1;font-size:14px;font-weight:600;line-height:1.4;background:rgba(255,195,92,.12);color:var(--gold)}.tk .bad{background:var(--dnbg);color:var(--dn)}
+#alBox{position:fixed;z-index:99;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));max-width:560px;margin:auto;display:grid;gap:8px;max-height:80vh;overflow:auto}
+#alBox .al{display:flex;gap:10px;align-items:center;background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:12px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#alBox .al>button:first-child{flex:1;text-align:left;line-height:1.4}#alBox b{font-size:18px;display:block}
 .full .tk{flex:none}
 @media(min-width:760px){canvas{height:460px}}
 </style>
@@ -200,12 +203,14 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
   <p class="dim" id="qMsg" hidden></p>
   <p class="dim" id="status" style="margin-top:8px" data-t="starting">Startet …</p>
   <div class="row" id="filRow"></div>
-  <div class="row"><button class="chip" id="only" aria-pressed="true"></button></div>
+  <div class="row"><button class="chip" id="only" aria-pressed="true"></button><button class="chip" id="alarm" aria-pressed="false"></button></div>
+  <p class="dim" id="alarmTxt" style="font-size:13px"></p>
   <div id="sum"><b id="sumW">–</b><p class="dim" id="sumT"></p></div>
   <div id="list"></div>
 </div></div>
 
 <div id="toast" role="status" hidden></div>
+<div id="alBox" role="alert" hidden></div>
 
 <div class="sheet" id="setS" hidden><div>
   <div class="shead"><h2 data-t="settings">Einstellungen</h2><button class="ib" data-close data-ta="close" aria-label="Schließen">✕</button></div>
@@ -410,6 +415,9 @@ const price=x=>{const a=Math.abs(x);return num(x,a>=1000?1:a>=10?2:a>=1?3:a>0?Ma
 const dir=d=>d>0?'Long':'Short',cls=d=>d>0?'L':'S',name=s=>s.replace(/USDT$/,'');
 const tpx=(o,n)=>o.en+o.d*n*o.rk;
 Data.setForce(S.src);
+
+// Link aus der Push-Nachricht: ?coin=XRPUSDT öffnet den Coin auf 4h
+{const q=(new URLSearchParams(location.search).get('coin')||'').toUpperCase();if(/^[A-Z0-9]{2,20}USDT$/.test(q)){S.sym=q;S.tf='4h';save()}}
 
 /* ---- Zustand ---- */
 let allT=[],rows=[],busy=false,scanRun=0,lastScan=0,Q='';
@@ -906,18 +914,49 @@ $('openScan').onclick=()=>{$('scanS').hidden=false;if(!rows.length||Date.now()-l
 $('pick').onclick=()=>{$('scanS').hidden=false;$('q').focus();if(!rows.length)scan()};
 $('menu').onclick=()=>{$('setS').hidden=false};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))s.hidden=true}));
-function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
+function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();alTxt();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
 $('sCount').value=String(S.count);$('sCount').onchange=()=>{const v=$('sCount').value;S.count=v==='core'||v==='alts'?v:+v;save();rows=[];scan()};
 $('sFee').value=S.fee;$('sFee').onchange=()=>{const v=parseFloat($('sFee').value);if(!(v>=0&&v<=1)){$('sFee').value=S.fee;return}S.fee=v;save();openCoin(C.sym);if(rows.length)scan()};
 $('risk').value=S.risk;$('risk').oninput=()=>{S.risk=$('risk').value;save();size()};
 $('src').value=S.src;$('src').onchange=()=>{S.src=$('src').value;save();Data.setForce(S.src);allT=[];rows=[];status(0,L('Verbinde …','Connecting …'));scan().then(()=>openCoin(C.sym))};
 
+/* ---- Alarm: neues Signal auf 4h, Coin geprüft, nicht zu spät. Läuft, solange die App offen ist ---- */
+let actx=null,alBusy=false,alDone=0,alTry=0;
+const H4=MS['4h'],kNow=()=>Math.floor((Date.now()+skew)/H4)*H4;
+function unlock(){if(!S.alarm)return;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.state!=='running')actx.resume()}catch(e){}}
+addEventListener('pointerup',unlock);
+function beep(){try{unlock();if(!actx)return;const t0=actx.currentTime+.05;for(let i=0;i<9;i++){const o=actx.createOscillator(),g=actx.createGain(),t=t0+i*.22+Math.floor(i/3)*.35;
+  o.frequency.value=[880,1175,1568][i%3];g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.5,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.22)}}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([200,100,200,100,400])}catch(e){}}
+function alShow(a){const e=$('alBox');e.hidden=false;const d=document.createElement('div');d.className='al';
+  d.innerHTML=`<button><b class="${a.d>0?'up':'dn'}">🔔 ${a.test?'Test: ':''}${name(a.s)} ${dir(a.d)}${a.b||''}</b><span class="dim">Entry ${price(a.en)} · SL ${price(a.sl)}</span></button><button class="ib" aria-label="${L('Schließen','Close')}">✕</button>`;
+  const off=()=>{d.remove();e.hidden=!e.children.length};d.children[1].onclick=off;
+  d.children[0].onclick=()=>{off();if(a.test)return;document.querySelectorAll('.sheet').forEach(s=>s.hidden=true);S.tf=C.tf='4h';openCoin(a.s)};e.append(d)}
+async function alarmCheck(){
+  const k0=kNow();if(!S.alarm||alBusy||alDone===k0||Date.now()+skew-k0<15000||Date.now()-alTry<60000)return;
+  alBusy=true;alTry=Date.now();
+  try{BTC.at=0;await btc();if(!BTC.k||BTC.k[BTC.k.length-1].t<k0)return;
+    let fail=0;const hit=[];
+    await pool(ALTS,4,async s=>{if(!allT.some(t=>t.s===s))return;
+      try{const r=Engine.run(await Data.klines(s,tfOf('4h')),opt('4h'));if(!r)return;const o=r.open;
+        if(r.p.k[r.p.n-1].t<k0){fail++;return}
+        if(o&&o.i===r.p.n-1&&r.ok&&!late(o,r.p.C[r.p.n-1]))hit.push({s,d:o.d,en:o.en,sl:o.sl,b:isSnipe(r,o)?' ⚡🎯':o.sc.strong?' ⚡':o.sc.counter?' ⇄':'',key:s+k0+o.d})}catch(e){fail++}});
+    const seen=S.seen||[],neu=hit.filter(h=>!seen.includes(h.key));
+    if(neu.length){S.seen=seen.concat(neu.map(h=>h.key)).slice(-60);save();neu.forEach(alShow);beep()}
+    if(!fail&&allT.length)alDone=k0;alTxt()}
+  finally{alBusy=false}}
+function alTxt(){$('alarm').textContent=S.alarm?L('🔔 Alarm an','🔔 Alarm on'):L('🔕 Alarm aus','🔕 Alarm off');$('alarm').setAttribute('aria-pressed',String(!!S.alarm));
+  const f=t=>new Date(t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
+  $('alarmTxt').textContent=S.alarm?L(`Ton und Hinweis bei neuem 4h-Signal geprüfter Coins, solange die App offen ist. ${alDone?`Kerze von ${f(alDone)} geprüft. `:''}Nächste Prüfung ${f(kNow()+H4)}.`,`Sound and banner for new 4h signals of checked coins while the app is open. ${alDone?`${f(alDone)} candle checked. `:''}Next check ${f(kNow()+H4)}.`):''}
+$('alarm').onclick=()=>{S.alarm=!S.alarm;save();alTxt();if(S.alarm){unlock();alShow({test:true,s:'BTCUSDT',d:1,en:100,sl:95});beep();alTry=0}};
+
 /* ---- Start und Aktualisierung ---- */
 setInterval(()=>{if(document.hidden)return;const now=Date.now();
   if(!C.load&&now-C.last>60000){C.last=now;loadTf(C.tf,false)}
-  if(!busy&&!$('scanS').hidden&&now-lastScan>60000)scan()},5000);
+  if(!busy&&!$('scanS').hidden&&now-lastScan>60000)scan();
+  if(!busy)alarmCheck()},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)unlive();else{golive();C.last=0}});
-applyLang();langRow();fil();tabs();render();
+applyLang();langRow();fil();alTxt();tabs();render();
 scan().then(()=>openCoin(C.sym));
 }
 </script>
