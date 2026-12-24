@@ -193,6 +193,16 @@ details p{color:var(--dim);font-size:15px;margin-top:8px}
   <canvas id="eq" aria-label="Verlauf der Ergebnisse"></canvas>
   <p class="dim" style="font-size:13px;margin-top:6px" data-t="btNote">Gleiche Regeln über bis zu 2000 Kerzen, nach Gebühren. Im Chart: ▲▼ Einstieg, ● Ausstieg, grün Gewinn, rot Verlust.</p>
 </div>
+
+<div class="card" id="jCard">
+  <div class="sh"><h2 id="jT">📓 Tagebuch</h2><button class="cb" id="jCopy">Kopieren</button></div>
+  <p class="dim" id="jInfo" style="font-size:14px"></p>
+  <div class="row" id="jRow"></div>
+  <div class="stats" id="jStats"></div>
+  <p id="jNote" style="font-size:14px;margin-top:8px"></p>
+  <div id="jList"></div>
+  <button class="cb" id="jMore" hidden></button>
+</div>
 </div>
 
 <div class="bar"><div>
@@ -962,7 +972,7 @@ $('openScan').onclick=()=>{$('scanS').hidden=false;if(!rows.length||Date.now()-l
 $('pick').onclick=()=>{$('scanS').hidden=false;$('q').focus();if(!rows.length)scan()};
 $('menu').onclick=()=>{$('setS').hidden=false};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))s.hidden=true}));
-function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();alTxt();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
+function langRow(){chips('langRow',[['de','Deutsch'],['en','English']],S.lang,v=>{S.lang=v;save();applyLang();langRow();fil();alTxt();jView();tabs();render();list();if(!$('paneAsst').hidden)fillAsst()})}
 function watchRow(){chips('watchRow',ALTS.map(s=>[name(s),name(s)]),'',v=>{S.watch=S.watch.includes(v)?S.watch.filter(x=>x!==v):S.watch.concat(v);save();watchRow();alTxt()});
   for(const b of $('watchRow').children)b.setAttribute('aria-pressed',String(S.watch.includes(b.dataset.v)))}
 watchRow();
@@ -970,6 +980,31 @@ $('sCount').value=String(S.count);$('sCount').onchange=()=>{const v=$('sCount').
 $('sFee').value=S.fee;$('sFee').onchange=()=>{const v=parseFloat($('sFee').value);if(!(v>=0&&v<=1)){$('sFee').value=S.fee;return}S.fee=v;save();openCoin(C.sym);if(rows.length)scan()};
 $('risk').value=S.risk;$('risk').oninput=()=>{S.risk=$('risk').value;save();size()};
 $('src').value=S.src;$('src').onchange=()=>{S.src=$('src').value;save();Data.setForce(S.src);allT=[];rows=[];status(0,L('Verbinde …','Connecting …'));scan().then(()=>openCoin(C.sym))};
+
+/* ---- Tagebuch: alle 4h-Signale ab J0, ohne echtes Geld. Fehlende Tage werden aus den Kerzen nachgeholt ---- */
+const J0=Date.UTC(2026,11,24,20),JK='masterpro_tagebuch';
+let J={at:0,e:{}},jKind='test',jAll=false;try{const q=JSON.parse(localStorage.getItem(JK)||'null');if(q&&q.e)J=q}catch(e){}
+function jSave(){const k=Object.keys(J.e);if(k.length>4000)k.sort((a,b)=>J.e[a].t-J.e[b].t).slice(0,k.length-4000).forEach(x=>delete J.e[x]);try{localStorage.setItem(JK,JSON.stringify(J))}catch(e){}}
+function jAdd(s,r){const k=r.p.k,px=r.p.C[r.p.n-1];
+  const put=(kind,x,ok)=>{for(const t of x.trades.concat(x.open||[])){const t0=k[t.i].t;if(t0<J0)continue;
+    const id=kind+'|'+name(s)+'|'+t0,e=J.e[id]||(J.e[id]={k:kind,c:name(s),t:t0,d:t.d,en:t.en,sl:t.sl0,ok:ok?1:0});if(e.x)continue;
+    if(t===x.open)e.r=+((px-t.en)*t.d/t.rk-t.cost).toFixed(3);else{e.r=+t.r.toFixed(3);e.x=k[t.end].t}}};
+  put('bo',r,r.ok);put('test',xOf(r,'ema'),true);put('umk',xOf(r,'grab'),true)}
+function jView(){
+  const kn={bo:L('⭐ Hauptsignal','⭐ Main signal'),test:L('🧪 Test','🧪 Test'),umk:L('🔄 Umkehr','🔄 Reversal')},dt=t=>new Date(t).toLocaleString(LOC(),{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+  $('jT').textContent=L('📓 Tagebuch','📓 Journal');$('jCopy').textContent=L('Kopieren','Copy');
+  $('jInfo').textContent=L(`Schreibt alle neuen 4h-Signale der 50 Coins seit ${dt(J0)} selbst mit, ohne echtes Geld.`,`Records all new 4h signals of the 50 coins since ${dt(J0)}, no real money.`)+(J.at?L(` Stand ${dt(J.at)}.`,` As of ${dt(J.at)}.`):L(' Wird beim nächsten Scan gefüllt.',' Fills with the next scan.'));
+  chips('jRow',Object.entries(kn),jKind,v=>{jKind=v;jAll=false;jView()});
+  const a=Object.values(J.e).filter(e=>e.k===jKind&&e.ok).sort((x,y)=>y.t-x.t||x.c.localeCompare(y.c)),z=a.filter(e=>e.x),o=a.filter(e=>!e.x),S1=q=>q.reduce((m,e)=>m+e.r,0),cl=v=>v>0?'up':v<0?'dn':'';
+  $('jStats').innerHTML=[[L('Signale','Signals'),a.length],[L('Noch offen','Still open'),o.length],[L('Winrate (fertig)','Win rate (closed)'),z.length?num(z.filter(e=>e.r>0).length/z.length*100,0)+' %':'–'],[L('Fertige Trades','Closed trades'),z.length],[L('Ø je Trade','Avg per trade'),a.length?`<span class="${cl(S1(a))}">${sg(S1(a)/a.length,2)} R</span>`:'–'],[L('Gesamt','Total'),a.length?`<span class="${cl(S1(a))}">${sg(S1(a),1)} R</span>`:'–']].map(q=>`<div><span>${q[0]}</span><b>${q[1]}</b></div>`).join('');
+  $('jNote').textContent=(z.length<100?L(`Noch zu früh für ein Urteil: ${z.length} von mindestens 100 fertigen Trades. `,`Too early to judge: ${z.length} of at least 100 closed trades. `):S1(a)>0?L('Bisher im Plus. ','Positive so far. '):L('Bisher im Minus. ','Negative so far. '))+L('Ø und Gesamt zählen offene Trades zum aktuellen Stand mit.','Average and total include open trades at their current value.')+(jKind==='bo'?L(' Nur geprüfte Coins.',' Checked coins only.'):jKind==='umk'?L(' Der Hinweis wird hier gerechnet, als hättest du jedes Mal gekauft.',' Counted as if you had traded every hint.'):'');
+  $('jList').innerHTML=(jAll?a.slice(0,300):a.slice(0,6)).map(e=>`<button class="li" data-s="${e.c}USDT"><span><strong>${e.c}</strong><span class="dim">${dt(e.t)} · Entry ${price(e.en)}</span></span><span class="tag ${cls(e.d)}">${dir(e.d)}</span><span class="wr ${cl(e.r)}">${sg(e.r,2)} R<small>${e.x?L('fertig','closed'):L('offen','open')}</small></span></button>`).join('');
+  $('jMore').hidden=a.length<=6;$('jMore').textContent=jAll?L('Weniger zeigen','Show less'):L(`Alle ${a.length} zeigen`,`Show all ${a.length}`)}
+$('jMore').onclick=()=>{jAll=!jAll;jView()};
+$('jList').onclick=e=>{const b=e.target.closest('.li');if(!b)return;S.tf=C.tf='4h';openCoin(b.dataset.s);scrollTo({top:0})};
+$('jCopy').onclick=async()=>{const n={bo:'Haupt',test:'Test',umk:'Umkehr'},f=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+  const t='Art;Coin;Start UTC;Richtung;Entry;SL;R;Status\n'+Object.values(J.e).filter(e=>e.ok).sort((a,b)=>a.t-b.t).map(e=>[n[e.k],e.c,f(e.t),dir(e.d),e.en,+e.sl.toPrecision(6),e.r,e.x?'fertig '+f(e.x):'offen'].join(';')).join('\n');
+  let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}$('jCopy').textContent=ok?L('✓ Kopiert','✓ Copied'):L('Ging nicht','Failed');setTimeout(jView,2000)};
 
 /* ---- Alarm: neues Signal auf 4h, Coin geprüft, nicht zu spät. Läuft, solange die App offen ist ---- */
 let actx=null,alBusy=false,alDone=0,alTry=0;
@@ -984,25 +1019,28 @@ function alShow(a){const e=$('alBox');e.hidden=false;const d=document.createElem
   const off=()=>{d.remove();e.hidden=!e.children.length};d.children[1].onclick=off;
   d.children[0].onclick=()=>{off();if(a.test)return;document.querySelectorAll('.sheet').forEach(s=>s.hidden=true);S.tf=C.tf='4h';openCoin(a.s)};e.append(d)}
 async function alarmCheck(){
-  const k0=kNow();if(!S.alarm||alBusy||alDone===k0||Date.now()+skew-k0<15000||Date.now()-alTry<60000)return;
+  const k0=kNow();if(alBusy||alDone===k0||Date.now()+skew-k0<15000||Date.now()-alTry<60000)return;
   alBusy=true;alTry=Date.now();
-  try{BTC.at=0;await btc();if(!BTC.k||BTC.k[BTC.k.length-1].t<k0)return;
+  const lastC=r=>r&&r.p.k[r.p.n-1].t>=k0,reuse=S.tf==='4h'&&lastScan+skew>k0+15000&&BTC.at+skew>k0+10000;
+  try{if(!reuse)BTC.at=0;await btc();if(!BTC.k||BTC.k[BTC.k.length-1].t<k0)return;
     let fail=0;const hit=[];
     await pool(ALTS,4,async s=>{if(!allT.some(t=>t.s===s))return;
-      try{const r=Engine.run(await Data.klines(s,tfOf('4h')),opt('4h'));if(!r)return;const o=r.open;
+      try{const old=reuse&&rows.find(x=>x.s===s);const r=old&&lastC(old.r)?old.r:Engine.run(await Data.klines(s,tfOf('4h')),opt('4h'));if(!r)return;const o=r.open;
         if(r.p.k[r.p.n-1].t<k0){fail++;return}
+        jAdd(s,r);
         if(S.watch.includes(name(s))){const x=xOf(r,'ema').open,h=Extra.hint(r.p,1);
           if(x&&x.i===r.p.n-1&&!late(x,r.p.C[r.p.n-1]))hit.push({s,kind:'test',d:x.d,en:x.en,sl:x.sl,key:'t'+s+k0+x.d});
           if(h)hit.push({s,kind:'umk',d:h.d,key:'u'+s+k0+h.d})}
         if(o&&o.i===r.p.n-1&&r.ok&&!late(o,r.p.C[r.p.n-1]))hit.push({s,d:o.d,en:o.en,sl:o.sl,b:isSnipe(r,o)?' ⚡🎯':o.sc.strong?' ⚡':o.sc.counter?' ⇄':'',key:s+k0+o.d})}catch(e){fail++}});
-    const seen=S.seen||[],neu=hit.filter(h=>!seen.includes(h.key));
+    J.at=Date.now()+skew;jSave();jView();
+    const seen=S.seen||[],neu=!S.alarm?[]:hit.filter(h=>!seen.includes(h.key));
     if(neu.length){S.seen=seen.concat(neu.map(h=>h.key)).slice(-120);save();neu.forEach(alShow);beep()}
     if(!fail&&allT.length)alDone=k0;alTxt()}
   finally{alBusy=false}}
 function alTxt(){$('alarm').textContent=S.alarm?L('🔔 Alarm an','🔔 Alarm on'):L('🔕 Alarm aus','🔕 Alarm off');$('alarm').setAttribute('aria-pressed',String(!!S.alarm));
   const f=t=>new Date(t).toLocaleTimeString(LOC(),{hour:'2-digit',minute:'2-digit'});
   $('alarmTxt').textContent=S.alarm?L(`Ton und Hinweis bei neuem 4h-Signal geprüfter Coins, solange die App offen ist. 🧪 und 🔄 nur für: ${S.watch.join(', ')||'keinen Coin'}. ${alDone?`Kerze von ${f(alDone)} geprüft. `:''}Nächste Prüfung ${f(kNow()+H4)}.`,`Sound and banner for new 4h signals of checked coins while the app is open. 🧪 and 🔄 only for: ${S.watch.join(', ')||'no coin'}. ${alDone?`${f(alDone)} candle checked. `:''}Next check ${f(kNow()+H4)}.`):''}
-$('alarm').onclick=()=>{S.alarm=!S.alarm;save();alTxt();if(S.alarm){unlock();alShow({test:true,s:'BTCUSDT',d:1,en:100,sl:95});beep();alTry=0}};
+$('alarm').onclick=()=>{S.alarm=!S.alarm;save();alTxt();if(S.alarm){alDone=0;unlock();alShow({test:true,s:'BTCUSDT',d:1,en:100,sl:95});beep();alTry=0}};
 
 /* ---- Start und Aktualisierung ---- */
 setInterval(()=>{if(document.hidden)return;const now=Date.now();
@@ -1010,7 +1048,7 @@ setInterval(()=>{if(document.hidden)return;const now=Date.now();
   if(!busy&&!$('scanS').hidden&&now-lastScan>60000)scan();
   if(!busy)alarmCheck()},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)unlive();else{golive();C.last=0}});
-applyLang();langRow();fil();alTxt();tabs();render();
+applyLang();langRow();fil();alTxt();jView();tabs();render();
 scan().then(()=>openCoin(C.sym));
 }
 </script>
