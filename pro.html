@@ -94,7 +94,7 @@ input,select.in{display:block;width:100%;min-height:44px;margin-top:4px;padding:
 .li strong{display:block;font-size:17px}
 .wr{text-align:right;font-weight:700}.wr small{display:block;font-weight:400;font-size:12px;color:var(--dim)}
 #sum{display:flex;gap:14px;align-items:center;background:var(--soft);border-radius:14px;padding:12px;margin-top:6px}
-#sum b{font-size:28px;white-space:nowrap}
+#sum b{font-size:28px;white-space:nowrap;flex:none}
 .an h3{font-size:16px;margin:16px 0 6px}
 .an li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;list-style:none}
 .an ul{padding:0;margin:0}
@@ -781,9 +781,12 @@ function list(){
     .sort((a,b)=>b.st.rank-a.st.rank||(b.r&&b.r.ok?1:0)-(a.r&&a.r.ok?1:0)||((b.r&&b.r.avg)||0)-((a.r&&a.r.avg)||0));
   $('list').innerHTML=v.map(x=>`<button class="li" data-s="${x.s}"><span><strong>${name(x.s)}</strong><span class="dim">${price(x.p)} <span class="${x.ch>=0?'up':'dn'}">${sg(x.ch)} %</span></span></span><span class="tag ${x.st.c||''}">${x.err?L('Ladefehler','Load error'):x.st.t}</span><span class="wr ${x.r&&x.r.n>=20?(x.r.avg>0?'up':'dn'):''}">${x.r&&x.r.n>=20?num(x.r.wr,0)+' %':'–'}<small>${x.r?(x.r.ok?L('geprüft','checked'):x.r.n+' Trades'):''}</small></span></button>`).join('')
     ||`<p class="dim" style="padding:20px 0">${Q?L(`${Q} ist nicht unter den gescannten Coins. Drücke Enter, um ihn zu öffnen.`,`${Q} is not among the scanned coins. Press Enter to open it.`):rows.length?S.fil==='ok'?L('Gerade besteht kein Coin die Prüfung auf diesem Timeframe.','No coin passes the check on this timeframe right now.'):L('Gerade kein passendes Signal. Abwarten ist auch ein Trade.','No matching signal right now. Waiting is a trade too.'):''}</p>`;
-  const rs=rows.map(x=>x.r).filter(r=>r&&r.n),n=rs.reduce((a,r)=>a+r.n,0);
-  if(n){const w=rs.reduce((a,r)=>a+r.w,0)/n*100,av=rs.reduce((a,r)=>a+r.sum,0)/n;$('sumW').textContent=num(w,0)+' %';$('sumW').className=av>0?'up':'dn';
-    $('sumT').textContent=L(`Winrate aus ${n} Trades auf ${tfl(S.tf)}. Im Schnitt ${sg(av,2)} R je Trade. Trendfolge: wenige große Gewinner tragen viele kleine Verluste.`,`Win rate from ${n} trades on ${tfl(S.tf)}. On average ${sg(av,2)} R per trade. Trend following: a few big winners carry many small losses.`)}
+  // Statistik passend zum Filter: ⚡ = nur ⚡-Trades, Long/Short = nur diese Richtung, Geprüft = nur geprüfte Coins, sonst alle Trades
+  const pick=S.fil==='stark'?t=>t.sc&&t.sc.strong:S.fil==='long'?t=>t.d>0:S.fil==='short'?t=>t.d<0:()=>true;
+  const tr=rows.filter(x=>x.r&&x.r.trades&&(S.fil!=='ok'||x.r.ok)).flatMap(x=>x.r.trades.filter(pick)),n=tr.length;
+  const what=S.fil==='stark'?L('⚡-Trades','⚡ trades'):S.fil==='long'?L('Long-Trades','long trades'):S.fil==='short'?L('Short-Trades','short trades'):S.fil==='ok'?L('Trades geprüfter Coins','trades of checked coins'):L('Trades aller Signale','trades of all signals');
+  if(n){const w=tr.filter(t=>t.r>0).length/n*100,av0=tr.reduce((a,t)=>a+t.r,0)/n,av=Math.abs(av0)<.005?0:av0;$('sumW').textContent=num(w,0)+' %';$('sumW').className=av>0?'up':av<0?'dn':'';
+    $('sumT').textContent=L(`Winrate aus ${n} ${what} auf ${tfl(S.tf)} (letzte bis zu 2000 Kerzen). Im Schnitt ${sg(av,2)} R je Trade.`,`Win rate from ${n} ${what} on ${tfl(S.tf)} (last up to 2000 candles). On average ${sg(av,2)} R per trade.`)}
   else{$('sumW').textContent='–';$('sumW').className='';$('sumT').textContent=''}}
 const chips=(id,a,curv,f)=>{$(id).innerHTML=a.map(([v,t])=>`<button class="chip" data-v="${v}" aria-pressed="${String(v)===String(curv)}">${t}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('button');if(b)f(b.dataset.v)}};
 function fil(){chips('filRow',[['ok',L('Geprüft','Checked')],['neu',L('Neu','New')],['stark',L('⚡ Stark','⚡ Strong')],['alle',L('Alle','All')],['long','Long'],['short','Short']],S.fil,v=>{S.fil=v;save();fil();list()})}
